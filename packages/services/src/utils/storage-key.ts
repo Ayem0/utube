@@ -1,4 +1,4 @@
-import type { AssetType } from "@repo/types/enums/asset/asset-type";
+import type { AssetType } from "@repo/types/types/asset-type";
 import { getExtensionFromMimeTypeAndAssetType } from "./extension";
 
 export type OriginalStorageKey = `${string}/original.${string}`;
@@ -21,8 +21,7 @@ export function createOriginalStorageKey({
 export type GeneratedThumbnailFilename = "1280x720.webp" | "640x360.webp";
 export type GeneratedAvatarFilename = "160x160.webp" | "64x64.webp";
 export type GeneratedStoryboardFilename =
-  | "storyboard.vtt"
-  | `storyboard_${number}.jpg`;
+  "storyboard.vtt" | `storyboard_${number}.jpg`;
 
 export type GeneratedVideoSegmentsFilename =
   | `media_${number}.m3u8`

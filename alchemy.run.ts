@@ -14,7 +14,6 @@ import {
 import * as Alchemy from "alchemy";
 import { Effect } from "effect";
 import { Api } from "./apps/api/alchemy.run";
-import ImageProcessingWorker from "./apps/image-processing-worker/src/worker";
 import VideoStorageCacheWorkerLive from "./apps/storage-gateway/src/video-storage-cache-worker";
 import VideoStorageGatewayWorkerLive from "./apps/storage-gateway/src/video-storage-gateway-worker";
 import VideoProcessingWorker from "./apps/video-processing-worker/src/worker";
@@ -39,7 +38,7 @@ export default Alchemy.Stack(
     const ws = yield* WSWorker;
     const web = yield* Web;
     yield* VideoProcessingWorker;
-    yield* ImageProcessingWorker;
+    // yield* ImageProcessingWorker;
 
     yield* Cloudflare.R2.BucketEventNotification("videoUploadNotification", {
       bucketName: uploadsBucket.bucketName,

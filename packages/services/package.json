@@ -5,7 +5,9 @@
   "exports": {
     "./*": "./src/*.ts"
   },
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
@@ -16,6 +18,7 @@
     "@effect/sql-pg": "catalog:effect",
     "@repo/db": "workspace:*",
     "@repo/types": "workspace:*",
+    "@repo/contracts": "workspace:*",
     "drizzle-orm": "catalog:drizzle",
     "effect": "catalog:effect",
     "jose": "^6.2.12",

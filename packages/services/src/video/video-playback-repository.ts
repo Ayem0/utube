@@ -5,25 +5,19 @@ import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
 import { Context, Effect, Layer, UndefinedOr } from "effect";
 import { DB } from "../db/db";
 import { DBNotFoundError } from "../db/db-errors";
+import { newId } from "../utils/id";
 
 export interface VideoPlaybackRepositoryApi {
-  create: (
-    params: VideoPlaybackInsert,
+  getOrCreate: (
+    params: Pick<
+      VideoPlaybackInsert,
+      | "attemptId"
+      | "dashManifestKey"
+      | "hlsMasterKey"
+      | "renditions"
+      | "storyboardKey"
+    >,
   ) => Effect.Effect<VideoPlayback, EffectDrizzleQueryError | DBNotFoundError>;
-
-  update: (params: {
-    id: string;
-    values: Partial<
-      Pick<
-        VideoPlaybackInsert,
-        | "status"
-        | "hlsMasterKey"
-        | "dashManifestKey"
-        | "storyboardKey"
-        | "renditions"
-      >
-    >;
-  }) => Effect.Effect<VideoPlayback, EffectDrizzleQueryError | DBNotFoundError>;
 }
 
 export class VideoPlaybackRepository extends Context.Service<
@@ -34,44 +28,47 @@ export class VideoPlaybackRepository extends Context.Service<
     const db = yield* DB;
 
     return {
-      create: (values) =>
-        db.run((db) =>
-          db
+      getOrCreate: Effect.fn(function* ({
+        attemptId,
+        dashManifestKey,
+        hlsMasterKey,
+        renditions,
+        storyboardKey,
+      }) {
+        const [created] = yield* db.run((cl) =>
+          cl
             .insert(videoPlayback)
-            .values(values)
-            .returning()
-            .pipe(
-              Effect.flatMap(([row]) =>
-                UndefinedOr.match(row, {
-                  onDefined: (row) => Effect.succeed(row),
-                  onUndefined: () =>
-                    new DBNotFoundError({
-                      message: "Error creating video playback",
-                    }),
-                }),
-              ),
-            ),
-        ),
+            .values({
+              id: newId(),
+              attemptId,
+              dashManifestKey,
+              hlsMasterKey,
+              renditions,
+              storyboardKey,
+            })
+            .onConflictDoNothing({ target: videoPlayback.attemptId })
+            .returning(),
+        );
 
-      update: ({ id, values }) =>
-        db.run((db) =>
-          db
-            .update(videoPlayback)
-            .set(values)
-            .where(eq(videoPlayback.id, id))
-            .returning()
-            .pipe(
-              Effect.flatMap(([row]) =>
-                UndefinedOr.match(row, {
-                  onDefined: (row) => Effect.succeed(row),
-                  onUndefined: () =>
-                    new DBNotFoundError({
-                      message: "Error updating video playback",
-                    }),
-                }),
-              ),
+        if (created) return created;
+
+        return yield* db
+          .run((cl) =>
+            cl
+              .select()
+              .from(videoPlayback)
+              .where(eq(videoPlayback.attemptId, attemptId)),
+          )
+          .pipe(
+            Effect.flatMap(([row]) =>
+              UndefinedOr.match(row, {
+                onDefined: (row) => Effect.succeed(row),
+                onUndefined: () =>
+                  new DBNotFoundError({ message: "Video playback not found" }),
+              }),
             ),
-        ),
+          );
+      }),
     };
   }),
 }) {

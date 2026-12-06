@@ -3,8 +3,9 @@ import { setCookie } from '@tanstack/react-start/server';
 
 export const setSelectedChannelCookie = createServerFn({
   method: 'POST',
+  strict: true,
 })
-  .inputValidator((data: { channelId: string }) => data)
+  .validator((data: { channelId: string }) => data)
   .handler(({ data }) => {
     setCookie('selected_channel', data.channelId, {
       httpOnly: true,

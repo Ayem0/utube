@@ -1,34 +1,28 @@
-import { Schema } from "effect";
+import { VideoProcessingResultSchema } from "@repo/types/effect/schemas";
+import { Effect, Schema } from "effect";
 import { DurableDeferred, Workflow } from "effect/workflow";
-
-export const SchemaTrue = Schema.Literal(true);
-
-export const SchemaFalse = Schema.Literal(false);
-
-export const VideoProcessingResultFailure = Schema.Struct({
-  success: SchemaFalse,
-  attemptId: Schema.String,
-  reason: Schema.String,
-  retryable: Schema.Boolean,
-});
-
-export type VideoProcessingResultFailure =
-  typeof VideoProcessingResultFailure.Type;
-
-export const VideoProcessingResultSuccess = Schema.Struct({
-  success: SchemaTrue,
-  attemptId: Schema.String,
-});
-
-export const VideoProcessingResultSchema = Schema.Union([
-  VideoProcessingResultFailure,
-  VideoProcessingResultSuccess,
-]);
 
 export const VideoProcessingResultDeferred = (attemptId: string) =>
   DurableDeferred.make(`video-processing-result-${attemptId}`, {
     success: VideoProcessingResultSchema,
   });
+
+export class VideoProcessingWorkflowError extends Schema.TaggedError<VideoProcessingWorkflowError>()(
+  "VideoProcessingWorkflowError",
+  {
+    message: Schema.String,
+    cause: Schema.Unknown,
+  },
+) {}
+
+export const WithWorkflowError = (step: string) =>
+  Effect.mapError(
+    (cause) =>
+      new VideoProcessingWorkflowError({
+        message: `Video processing workflow error at step '${step}'`,
+        cause: cause,
+      }),
+  );
 
 export const VideoProcessingWorkflow = Workflow.make(
   "VideoProcessingWorkflow",
@@ -37,6 +31,7 @@ export const VideoProcessingWorkflow = Workflow.make(
       workflowKey: Schema.String,
       assetId: Schema.String,
     },
+    error: VideoProcessingWorkflowError,
     idempotencyKey: ({ workflowKey }) => workflowKey,
   },
 );

@@ -1,19 +1,11 @@
-import {
-  asset,
-  channel,
-  video,
-  videoAttempt,
-  videoPlayback,
-} from "@repo/db/schema";
+import { asset, channel, video, videoPlayback } from "@repo/db/schema";
 import type {
   Asset,
   Channel,
   Video,
-  VideoAttempt,
   VideoInsert,
   VideoPlayback,
 } from "@repo/db/types";
-import { videoVisibility } from "@repo/types/enums/video/video-visibility";
 import type {
   PaginationRequest,
   PaginationResult,
@@ -36,7 +28,6 @@ import type { SqlError } from "effect/sql/SqlError";
 import { DB } from "../db/db";
 import { DBNotFoundError } from "../db/db-errors";
 import { InvalidMediaTypeError } from "../media/media-errors";
-import { newId } from "../utils/id";
 
 type WatchLightVideo = Pick<
   Video,
@@ -50,7 +41,9 @@ type WatchLightVideo = Pick<
 };
 
 type WatchFullVideo = WatchLightVideo &
-  Pick<Video, "visibility"> & { playback: Pick<VideoPlayback, "id"> };
+  Pick<Video, "visibility" | "sourceVideoAssetId"> & {
+    playback: Pick<VideoPlayback, "attemptId">;
+  };
 
 export type StudioLightVideo = Pick<
   Video,
@@ -67,9 +60,14 @@ export type StudioFullVideo = Pick<
 > & {
   playback: Pick<
     VideoPlayback,
-    "dashManifestKey" | "hlsMasterKey" | "renditions" | "storyboardKey"
-  >;
-  sourceVideoAsset: Pick<Asset, "status">;
+    | "dashManifestKey"
+    | "hlsMasterKey"
+    | "renditions"
+    | "storyboardKey"
+    | "attemptId"
+  > | null;
+
+  sourceVideoAsset: Pick<Asset, "status" | "id">;
   currentThumbnail: Pick<Asset, "variants" | "status"> | null;
   pendingThumbnail: Pick<Asset, "variants" | "status"> | null;
 };
@@ -94,7 +92,7 @@ export interface VideoRepositoryService {
     userId?: string;
     videoId: string;
   }) => Effect.Effect<
-    { videoId: string; playbackId: string; durationSeconds: number },
+    { sourceVideoAssetId: string; attemptId: string; durationSeconds: number },
     EffectDrizzleQueryError | DBNotFoundError
   >;
 
@@ -160,9 +158,10 @@ export interface VideoRepositoryService {
     currentThumbnailAssetId: string;
   }) => Effect.Effect<Video, EffectDrizzleQueryError | DBNotFoundError>;
 
-  getVideoAttemptByAssetId: (params: {
+  setPlaybackIdByAssetId: (params: {
+    playbackId: string;
     assetId: string;
-  }) => Effect.Effect<VideoAttempt, EffectDrizzleQueryError | DBNotFoundError>;
+  }) => Effect.Effect<Video, EffectDrizzleQueryError | DBNotFoundError>;
 }
 
 export class VideoRepository extends Context.Service<
@@ -177,38 +176,25 @@ export class VideoRepository extends Context.Service<
     const sourceVideoAsset = alias(asset, "source_video_asset");
 
     return {
-      getVideoAttemptByAssetId: ({ assetId }) =>
-        db
+      setPlaybackIdByAssetId: Effect.fn(function* ({ playbackId, assetId }) {
+        return yield* db
           .run((cl) =>
             cl
-              .select()
-              .from(videoAttempt)
-              .where(
-                and(
-                  eq(videoAttempt.assetId, assetId),
-                  exists(
-                    cl
-                      .select()
-                      .from(video)
-                      .where(
-                        and(
-                          eq(video.id, videoAttempt.videoId),
-                          eq(video.latestAttemptId, videoAttempt.id),
-                        ),
-                      ),
-                  ),
-                ),
-              ),
+              .update(video)
+              .set({ currentPlaybackId: playbackId })
+              .where(eq(video.sourceVideoAssetId, assetId))
+              .returning(),
           )
           .pipe(
             Effect.flatMap(([res]) =>
               UndefinedOr.match(res, {
+                onDefined: (row) => Effect.succeed(row),
                 onUndefined: () =>
-                  new DBNotFoundError({ message: "Video attempt not found" }),
-                onDefined: (res) => Effect.succeed(res),
+                  new DBNotFoundError({ message: "Video not found" }),
               }),
             ),
-          ),
+          );
+      }),
       updateCurrentThumbnailAssetIdWithPendingAssetId: ({ videoId }) =>
         db.run((db) =>
           db
@@ -267,8 +253,8 @@ export class VideoRepository extends Context.Service<
         db.run((db) =>
           db
             .select({
-              videoId: video.id,
-              playbackId: videoPlayback.id,
+              sourceVideoAssetId: video.sourceVideoAssetId,
+              attemptId: videoPlayback.attemptId,
               durationSeconds: video.duration,
             })
             .from(video)
@@ -284,17 +270,17 @@ export class VideoRepository extends Context.Service<
                 userId
                   ? or(
                       or(
-                        eq(video.visibility, videoVisibility.UNLISTED),
-                        eq(video.visibility, videoVisibility.PUBLIC),
+                        eq(video.visibility, "unlisted"),
+                        eq(video.visibility, "public"),
                       ),
                       and(
-                        eq(video.visibility, videoVisibility.PRIVATE),
+                        eq(video.visibility, "private"),
                         eq(channel.userId, userId),
                       ),
                     )
                   : or(
-                      eq(video.visibility, videoVisibility.UNLISTED),
-                      eq(video.visibility, videoVisibility.PUBLIC),
+                      eq(video.visibility, "unlisted"),
+                      eq(video.visibility, "public"),
                     ),
               ),
             )
@@ -375,8 +361,11 @@ export class VideoRepository extends Context.Service<
           }),
         ),
 
-      getWatchById: ({ id, userId }) =>
-        db.run((db) =>
+      getWatchById: Effect.fn("VideoRepository.getWatchById")(function* ({
+        id,
+        userId,
+      }) {
+        return yield* db.run((db) =>
           db
             .select({
               id: video.id,
@@ -385,6 +374,7 @@ export class VideoRepository extends Context.Service<
               title: video.title,
               duration: video.duration,
               visibility: video.visibility,
+              sourceVideoAssetId: video.sourceVideoAssetId,
               channel: {
                 name: channel.name,
                 alias: channel.alias,
@@ -392,7 +382,7 @@ export class VideoRepository extends Context.Service<
                 variants: asset.variants,
               },
               playback: {
-                id: videoPlayback.id,
+                attemptId: videoPlayback.attemptId,
                 dashManifestKey: videoPlayback.dashManifestKey,
                 hlsMasterKey: videoPlayback.hlsMasterKey,
                 storyboardKey: videoPlayback.storyboardKey,
@@ -409,21 +399,22 @@ export class VideoRepository extends Context.Service<
             .where(
               and(
                 eq(video.id, id),
-                isNotNull(video.duration),
+                isNotNull(video.currentPlaybackId),
+                // isNotNull(video.duration),
                 userId
                   ? or(
                       or(
-                        eq(video.visibility, videoVisibility.UNLISTED),
-                        eq(video.visibility, videoVisibility.PUBLIC),
+                        eq(video.visibility, "unlisted"),
+                        eq(video.visibility, "public"),
                       ),
                       and(
-                        eq(video.visibility, videoVisibility.PRIVATE),
+                        eq(video.visibility, "private"),
                         eq(channel.userId, userId),
                       ),
                     )
                   : or(
-                      eq(video.visibility, videoVisibility.UNLISTED),
-                      eq(video.visibility, videoVisibility.PUBLIC),
+                      eq(video.visibility, "unlisted"),
+                      eq(video.visibility, "public"),
                     ),
               ),
             )
@@ -436,7 +427,8 @@ export class VideoRepository extends Context.Service<
                 }),
               ),
             ),
-        ),
+        );
+      }),
 
       updateStudio: ({ userId, channelId, videoId, data }) =>
         db.run((db) =>
@@ -447,7 +439,7 @@ export class VideoRepository extends Context.Service<
               description: data.description,
               visibility: data.visibility,
               publishedAt:
-                data.visibility !== videoVisibility.DRAFT
+                data.visibility !== "draft"
                   ? sql<Date>`coalesce(${video.publishedAt}, now())`
                   : undefined,
             })
@@ -518,58 +510,33 @@ export class VideoRepository extends Context.Service<
           title: SQL.Aliased<VideoInsert["title"]>;
           description: SQL.Aliased<VideoInsert["description"]>;
         };
-        const [videoRow] = yield* db.run((cl) =>
-          cl
-            .insert(video)
-            .select(
-              cl
-                .select(fields)
-                .from(channel)
-                .where(
-                  and(
-                    eq(channel.id, input.channelId),
-                    eq(channel.userId, input.userId),
+        return yield* db
+          .run((cl) =>
+            cl
+              .insert(video)
+              .select(
+                cl
+                  .select(fields)
+                  .from(channel)
+                  .where(
+                    and(
+                      eq(channel.id, input.channelId),
+                      eq(channel.userId, input.userId),
+                    ),
                   ),
-                ),
-            )
-            .returning(),
-        );
-
-        if (!videoRow) {
-          return yield* new DBNotFoundError({ message: "Video not created" });
-        }
-
-        const [videoAttemptRow] = yield* db.run((cl) =>
-          cl
-            .insert(videoAttempt)
-            .values({
-              assetId: input.sourceVideoAssetId,
-              id: newId(),
-              videoId: videoRow.id,
-            })
-            .returning(),
-        );
-
-        if (!videoAttemptRow) {
-          return yield* new DBNotFoundError({
-            message: "Video attempt not created",
-          });
-        }
-        const [updatedVideo] = yield* db.run((cl) =>
-          cl
-            .update(video)
-            .set({ latestAttemptId: videoAttemptRow.id })
-            .where(eq(video.id, videoRow.id))
-            .returning(),
-        );
-
-        if (!updatedVideo) {
-          return yield* new DBNotFoundError({
-            message: "Video not updated",
-          });
-        }
-        return updatedVideo;
-      }, db.withTransaction),
+              )
+              .returning(),
+          )
+          .pipe(
+            Effect.flatMap(([row]) =>
+              UndefinedOr.match(row, {
+                onDefined: (row) => Effect.succeed(row),
+                onUndefined: () =>
+                  new DBNotFoundError({ message: "Video not found" }),
+              }),
+            ),
+          );
+      }),
 
       getBySourceVideoAssetId: ({ sourceVideoAssetId }) =>
         db.run((db) =>
@@ -607,9 +574,13 @@ export class VideoRepository extends Context.Service<
             ),
         ),
 
-      getStudioById: ({ userId, channelId, videoId }) =>
-        db.run((db) =>
-          db
+      getStudioById: Effect.fn("VideoRepository.getStudioById")(function* ({
+        userId,
+        channelId,
+        videoId,
+      }) {
+        return yield* db.run((cl) =>
+          cl
             .select({
               id: video.id,
               title: video.title,
@@ -619,6 +590,7 @@ export class VideoRepository extends Context.Service<
               publishedAt: video.publishedAt,
               sourceVideoAsset: {
                 status: sourceVideoAsset.status,
+                id: sourceVideoAsset.id,
               },
               currentThumbnail: {
                 variants: currentThumbnailAsset.variants,
@@ -633,6 +605,7 @@ export class VideoRepository extends Context.Service<
                 hlsMasterKey: videoPlayback.hlsMasterKey,
                 storyboardKey: videoPlayback.storyboardKey,
                 renditions: videoPlayback.renditions,
+                attemptId: videoPlayback.attemptId,
               },
             })
             .from(video)
@@ -670,7 +643,8 @@ export class VideoRepository extends Context.Service<
                 }),
               ),
             ),
-        ),
+        );
+      }),
     };
   }),
 }) {

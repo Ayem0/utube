@@ -6,7 +6,9 @@
     "./*": "./src/*.ts",
     "./effect/schemas": "./src/effect/schemas/index.ts"
   },
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*"

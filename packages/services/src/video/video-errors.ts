@@ -1,7 +1,7 @@
 import { Data } from "effect";
 
-export class VideoProcessingError extends Data.TaggedError(
-  "VideoProcessingError",
+export class VideoTranscodeError extends Data.TaggedError(
+  "VideoTranscodeError",
 )<{ cause: unknown; message: string }> {}
 
 export class VideoValidationError extends Data.TaggedError(

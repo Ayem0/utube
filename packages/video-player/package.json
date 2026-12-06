@@ -5,7 +5,9 @@
     "exports": {
         "./*": "./src/*.ts"
     },
-    "scripts": {},
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
     "devDependencies": {
         "@repo/eslint-config": "workspace:*",
         "@repo/typescript-config": "workspace:*",

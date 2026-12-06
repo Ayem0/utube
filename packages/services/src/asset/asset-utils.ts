@@ -1,27 +1,27 @@
-import { assetType, type AssetType } from "@repo/types/enums/asset/asset-type";
+import type { AssetType } from "@repo/types/types/asset-type";
 
 export function getExtensionFromAssetTypeAndMimeType(
   type: AssetType,
   mimeType: string,
 ) {
   switch (type) {
-    case assetType.VIDEO_THUMBNAIL: {
+    case "channel_avatar": {
       return getImageExtensionFromMimeType(mimeType);
     }
 
-    case assetType.VIDEO: {
+    case "video": {
       return getVideoExtensionFromMimeType(mimeType);
     }
 
-    case assetType.AUDIO: {
+    case "audio": {
       return getAudioExtensionFromMimeType(mimeType);
     }
 
-    case assetType.SUBTITLE: {
+    case "subtitle": {
       return getSubtitleExtensionFromMimeType(mimeType);
     }
 
-    case assetType.CHANNEL_AVATAR: {
+    case "video_thumbnail": {
       return getImageExtensionFromMimeType(mimeType);
     }
 
@@ -109,15 +109,15 @@ export function createAssetStorageKey({
 
 export function assetTypeToPrefix(type: AssetType): Prefix {
   switch (type) {
-    case assetType.AUDIO:
+    case "audio":
       return "audios";
-    case assetType.CHANNEL_AVATAR:
+    case "channel_avatar":
       return "images";
-    case assetType.SUBTITLE:
+    case "subtitle":
       return "subtitles";
-    case assetType.VIDEO:
+    case "video":
       return "videos";
-    case assetType.VIDEO_THUMBNAIL:
+    case "video_thumbnail":
       return "images";
     default: {
       throw new Error(`Unable to find prefix for asset type '${type}'.`);

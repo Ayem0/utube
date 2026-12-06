@@ -1,8 +1,8 @@
 import {
-  VideoMetadata,
   VideoMetadataAudioStreamSchema,
   VideoMetadataSchema,
   VideoMetadataVideoStreamSchema,
+  type VideoMetadata,
   type VideoMetadataAudioStream,
   type VideoMetadataFormat,
   type VideoMetadataFormatValidated,
@@ -10,7 +10,7 @@ import {
   type VideoMetadataVideoStream,
   type VideoValidateResult,
 } from "@repo/types/effect/schemas";
-import { Context, Effect, Layer, Schema, Stream } from "effect";
+import { Array, Context, Effect, Layer, Schema, Stream } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
@@ -36,6 +36,7 @@ export class VideoValidator extends Context.Service<
     const findValidVideoStream = Effect.fn(function* (
       streams: VideoMetadataVideoStream[],
     ) {
+      yield* Effect.log("Video streams :", streams);
       const validStreams = (yield* Effect.filter(
         streams,
         validateVideoStream,
@@ -82,8 +83,10 @@ export class VideoValidator extends Context.Service<
     const validateAudioStream = Effect.fn(function* (
       stream: VideoMetadataAudioStream,
     ) {
-      if (!mediaConfig.allowedAudioCodecs.includes(stream.codec_name))
+      if (!mediaConfig.allowedAudioCodecs.includes(stream.codec_name)) {
+        yield* Effect.log("");
         return false;
+      }
 
       if (stream.channels > mediaConfig.maxChannels) return false;
 
@@ -126,17 +129,22 @@ export class VideoValidator extends Context.Service<
         };
       }
 
-      const videoStreams = metadata.streams.filter(
-        Schema.is(VideoMetadataVideoStreamSchema),
-      );
+      const videoStreams = yield* Effect.forEach(metadata.streams, (stream) =>
+        Schema.decodeUnknownEffect(VideoMetadataVideoStreamSchema)(stream).pipe(
+          Effect.option,
+        ),
+      ).pipe(Effect.map(Array.getSomes));
+
       const videoStream = yield* findValidVideoStream(videoStreams);
       if (!videoStream) {
         return { valid: false, reason: "No valid video stream found." };
       }
 
-      const audioStreams = metadata.streams.filter(
-        Schema.is(VideoMetadataAudioStreamSchema),
-      );
+      const audioStreams = yield* Effect.forEach(metadata.streams, (stream) =>
+        Schema.decodeUnknownEffect(VideoMetadataAudioStreamSchema)(stream).pipe(
+          Effect.option,
+        ),
+      ).pipe(Effect.map(Array.getSomes));
 
       const audioStream = yield* findValidAudioStream(audioStreams);
 
@@ -237,19 +245,21 @@ export class VideoValidator extends Context.Service<
           } satisfies VideoValidateResult;
         }
 
-        const metadata = yield* Schema.decodeUnknownEffect(VideoMetadataSchema)(
-          stdout,
-        ).pipe(Effect.catch((_) => Effect.succeed(null)));
+        const metadata = yield* Schema.decodeUnknownEffect(
+          Schema.fromJsonString(VideoMetadataSchema),
+        )(stdout).pipe(Effect.catch((_) => Effect.succeed(null)));
 
         if (!metadata) {
+          yield* Effect.log("Error parsing video metadata :", stdout);
           return {
             valid: false,
             reason: "Error reading file metadata",
           } satisfies VideoValidateResult;
         }
-        console.log("metadata", JSON.stringify(metadata));
 
+        yield* Effect.log("Metadata:", metadata);
         const validationResult = yield* validateMetadata(metadata);
+        yield* Effect.log("validation result", validationResult);
         if (!validationResult.valid)
           return {
             valid: false,

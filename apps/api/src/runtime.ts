@@ -1,3 +1,4 @@
+import * as Cloudflare from "@alchemy.run/cloudflare";
 import { AssetService } from "@repo/services/asset/asset-service";
 import { CDNConfig } from "@repo/services/cdn/cdn";
 import { ChannelRepository } from "@repo/services/channel/channel-repository";
@@ -10,7 +11,6 @@ import {
 } from "@repo/services/video/video-playback";
 import { VideoRepository } from "@repo/services/video/video-repository";
 import { VideoService } from "@repo/services/video/video-service";
-import * as Cloudflare from "alchemy/Cloudflare";
 import { AwsClient } from "aws4fetch";
 import { Effect, Layer, Redacted, Stream } from "effect";
 import Elysia from "elysia";
@@ -21,7 +21,7 @@ const S3Layer = Layer.sync(S3, () => {
     getFile: () => Stream.die("Not implemented"),
     deleteFile: () => Effect.die("Not implemented"),
     getPresignedUrl: Effect.fnUntraced(function* ({
-      bucket,
+      bucket: _,
       key,
       method,
       mimeType,
@@ -30,14 +30,18 @@ const S3Layer = Layer.sync(S3, () => {
     }: {
       key: string;
       bucket: string;
-      mimeType: string;
       expiresInSeconds?: number;
     } & (
       | {
           method: "PUT" | "POST";
           sizeBytes: number;
+          mimeType: string;
         }
-      | { method: "GET" | "DELETE" | "HEAD"; sizeBytes?: never }
+      | {
+          method: "GET" | "DELETE" | "HEAD";
+          sizeBytes?: never;
+          mimeType?: never;
+        }
     )) {
       const url = yield* Effect.tryPromise({
         try: async () => {

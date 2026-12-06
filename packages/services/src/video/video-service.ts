@@ -1,5 +1,5 @@
 import type { Asset, Channel, Video, VideoPlayback } from "@repo/db/types";
-import { assetType, type AssetType } from "@repo/types/enums/asset/asset-type";
+import type { AssetType } from "@repo/types/types/asset-type";
 import type {
   PaginationRequest,
   PaginationResult,
@@ -49,9 +49,11 @@ type StudioVideo = Pick<
     } | null;
   };
   playback: {
-    hlsMasterUrl: string | null;
-    dashManifestUrl: string | null;
-    storyboardUrl: string | null;
+    hlsMasterUrl: string;
+    dashManifestUrl: string;
+    storyboardUrl: string;
+    token: string;
+    exp: number;
   } | null;
 };
 
@@ -103,7 +105,10 @@ export interface VideoServiceApi {
     userId: string;
     channelId: string;
     videoId: string;
-  }) => Effect.Effect<StudioVideo, EffectDrizzleQueryError | DBNotFoundError>;
+  }) => Effect.Effect<
+    StudioVideo,
+    EffectDrizzleQueryError | DBNotFoundError | VideoPlaybackError
+  >;
 
   updateDraft: (params: {
     userId: string;
@@ -150,12 +155,12 @@ export class VideoService extends Context.Service<
       if (obj === null) return null;
 
       switch (obj.type) {
-        case assetType.VIDEO_THUMBNAIL:
+        case "video_thumbnail":
           return {
             "1280x720": `${cdnBaseUrl}/thumbnail/${obj.variants["1280x720"]}`,
             "640x360": `${cdnBaseUrl}/thumbnail/${obj.variants["640x360"]}`,
           };
-        case assetType.CHANNEL_AVATAR:
+        case "channel_avatar":
           return {
             "160x160": `${cdnBaseUrl}/avatar/${obj.variants["160x160"]}`,
             "64x64": `${cdnBaseUrl}/avatar/${obj.variants["64x64"]}`,
@@ -173,7 +178,7 @@ export class VideoService extends Context.Service<
       }) {
         const attach = Effect.fnUntraced(function* (assetId: string) {
           switch (type) {
-            case assetType.VIDEO_THUMBNAIL:
+            case "video_thumbnail":
               return yield* videoRepo.setPendingThumbnailAssetId({
                 channelId,
                 userId,
@@ -191,7 +196,7 @@ export class VideoService extends Context.Service<
             input: {
               mimeType,
               ownerUserId: userId,
-              sizeBytes,
+              declaredSizeBytes: sizeBytes,
               type,
               expiresInSeconds: 86400,
             },
@@ -207,7 +212,7 @@ export class VideoService extends Context.Service<
         });
         return yield* videoPlayback.createPlaybackToken(res);
       }),
-      createDraft: Effect.fn(function* ({
+      createDraft: Effect.fn("VideoService.createDraft")(function* ({
         userId,
         channelId,
         filename,
@@ -221,8 +226,8 @@ export class VideoService extends Context.Service<
           yield* assetService.createWithRelation({
             input: {
               mimeType,
-              sizeBytes,
-              type: assetType.VIDEO,
+              declaredSizeBytes: sizeBytes,
+              type: "video",
               ownerUserId: userId,
               expiresInSeconds: 86400,
             },
@@ -250,41 +255,49 @@ export class VideoService extends Context.Service<
           index,
           size,
         }),
-      getWatchById: ({ id, userId }) =>
-        Effect.gen(function* () {
-          const row = yield* videoRepo.getWatchById({ id, userId });
-          const { token, exp } = yield* videoPlayback.createPlaybackToken({
-            durationSeconds: row.duration || 0,
-            playbackId: row.playback.id,
-            videoId: row.id,
-          });
-          return {
-            id: row.id,
-            description: row.description,
-            title: row.title,
-            publishedAt: row.publishedAt,
-            duration: row.duration,
-            visibility: row.visibility,
-            channel: {
-              alias: row.channel.alias,
-              name: row.channel.name,
-              variants: row.channel.variants?.variants,
-            },
-            token: token,
-            exp: exp,
-            hlsMasterUrl: `${cdnBaseUrl}/${row.playback.hlsMasterKey}`,
-            dashManifestUrl: `${cdnBaseUrl}/${row.playback.dashManifestKey}`,
-            storyboardUrl: `${cdnBaseUrl}/${row.playback.storyboardKey}`,
-            renditions: row.playback.renditions,
-          };
-        }),
+      getWatchById: Effect.fn(function* ({ id, userId }) {
+        const row = yield* videoRepo.getWatchById({ id, userId });
+        const { token, exp } = yield* videoPlayback.createPlaybackToken({
+          durationSeconds: row.duration || 0,
+          attemptId: row.playback.attemptId,
+          sourceVideoAssetId: row.sourceVideoAssetId,
+        });
+        return {
+          id: row.id,
+          description: row.description,
+          title: row.title,
+          publishedAt: row.publishedAt,
+          duration: row.duration,
+          visibility: row.visibility,
+          channel: {
+            alias: row.channel.alias,
+            name: row.channel.name,
+            variants: row.channel.variants?.variants ?? null,
+          },
+          token: token,
+          exp: exp,
+          hlsMasterUrl: `${cdnBaseUrl}/${row.playback.hlsMasterKey}`,
+          dashManifestUrl: `${cdnBaseUrl}/${row.playback.dashManifestKey}`,
+          storyboardUrl: `${cdnBaseUrl}/${row.playback.storyboardKey}`,
+          renditions: row.playback.renditions,
+        };
+      }),
 
-      getStudioById: ({ userId, channelId, videoId }) =>
-        Effect.gen(function* () {
-          const row = yield* videoRepo.getStudioById({
-            userId,
-            channelId,
-            videoId,
+      getStudioById: Effect.fn("VideoService.getStudioById")(function* ({
+        userId,
+        channelId,
+        videoId,
+      }) {
+        const row = yield* videoRepo.getStudioById({
+          userId,
+          channelId,
+          videoId,
+        });
+        if (row.playback) {
+          const { exp, token } = yield* videoPlayback.createPlaybackToken({
+            sourceVideoAssetId: row.sourceVideoAsset.id,
+            attemptId: row.playback.attemptId,
+            durationSeconds: 0,
           });
           return {
             id: row.id,
@@ -315,9 +328,38 @@ export class VideoService extends Context.Service<
               dashManifestUrl: `${cdnBaseUrl}/${row.playback.dashManifestKey}`,
               storyboardUrl: `${cdnBaseUrl}/${row.playback.storyboardKey}`,
               renditions: row.playback.renditions,
+              exp,
+              token,
             },
           };
-        }),
+        }
+        return {
+          id: row.id,
+          title: row.title,
+          description: row.description,
+          visibility: row.visibility,
+          source: {
+            status: row.sourceVideoAsset.status,
+          },
+          thumbnail: {
+            current: row.currentThumbnail
+              ? {
+                  status: row.currentThumbnail.status,
+                  variants: mapAssetVariants(row.currentThumbnail.variants),
+                }
+              : null,
+            pending: row.pendingThumbnail
+              ? {
+                  status: row.pendingThumbnail.status,
+                  variants: mapAssetVariants(row.pendingThumbnail.variants),
+                }
+              : null,
+          },
+          publishedAt: row.publishedAt,
+          duration: row.duration,
+          playback: null,
+        };
+      }),
     };
   }),
 }) {

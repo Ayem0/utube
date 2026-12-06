@@ -1,8 +1,8 @@
 import { ChannelRepository } from "@repo/services/channel/channel-repository";
 import { VideoService } from "@repo/services/video/video-service";
-import { assetType } from "@repo/types/enums/asset/asset-type";
 import { paginationSchema } from "@repo/types/schemas/pagination";
 import { videoPutSchema } from "@repo/types/schemas/video-upload";
+import { assetType } from "@repo/types/types/asset-type";
 import { Effect } from "effect";
 import Elysia from "elysia";
 import { z } from "zod";
@@ -67,6 +67,9 @@ export const studioController = new Elysia()
           Effect.match({
             onSuccess: (value) => status(201, value),
             onFailure: (err) => {
+              if (err._tag === "EffectDrizzleQueryError") {
+                console.log("DrizzleQueryError :", JSON.stringify(err.cause));
+              }
               console.log("ERROR IN THE MATCH: ", err);
               switch (err._tag) {
                 case "InvalidMediaTypeError":

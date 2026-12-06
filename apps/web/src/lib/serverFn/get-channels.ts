@@ -1,12 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeader } from '@tanstack/react-start/server';
+import { getChannels } from '../queries/get-channels';
 import { getCookie } from '../utils/get-cookie';
-import { getApi } from '@/lib/api/api';
 
-export const getChannels = createServerFn({ method: 'GET' }).handler(
+export const getChannelsFn = createServerFn({ method: 'GET' }).handler(
   async () => {
-    const channels = await getApi().channel.get();
+    const channels = await getChannels();
     const cookie = getRequestHeader('Cookie');
     const storedSelectedChannelId = getCookie('selected_channel', cookie);
 
@@ -34,5 +34,6 @@ export const getChannels = createServerFn({ method: 'GET' }).handler(
 export const getChannelsQueryOptions = () =>
   queryOptions({
     queryKey: ['channels'],
-    queryFn: async () => await getChannels(),
+    queryFn: async () => await getChannelsFn(),
+    staleTime: 'static',
   });

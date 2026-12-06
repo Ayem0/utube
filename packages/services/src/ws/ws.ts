@@ -1,4 +1,4 @@
-import type { WSEvent } from "@repo/types/schemas/ws-events";
+import type { WSEvent } from "@repo/types/types/ws-events";
 import { Context, Data, Effect } from "effect";
 
 export class WSMessageError extends Data.TaggedError("WSMessageError")<{
@@ -7,10 +7,7 @@ export class WSMessageError extends Data.TaggedError("WSMessageError")<{
 }> {}
 
 export interface WSService {
-  send: (
-    userId: string,
-    message: WSEvent,
-  ) => Effect.Effect<void, never>;
+  send: (userId: string, message: WSEvent) => Effect.Effect<void, never>;
 }
 
 export class WS extends Context.Service<WS, WSService>()("WS") {}

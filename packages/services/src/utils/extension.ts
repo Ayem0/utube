@@ -1,4 +1,4 @@
-import { assetType, type AssetType } from "@repo/types/enums/asset/asset-type";
+import { type AssetType } from "@repo/types/types/asset-type";
 
 export function getExtensionFromMimeTypeAndAssetType({
   mimeType,
@@ -20,23 +20,23 @@ const assetTypeToMimeTypeExtensions: Record<
   AssetType,
   Record<string, string>
 > = {
-  [assetType.VIDEO]: {
+  video: {
     "video/mp4": "mp4",
     "video/webm": "webm",
   },
-  [assetType.AUDIO]: {
+  audio: {
     "audio/mpeg": "mp3",
   },
-  [assetType.SUBTITLE]: {
+  subtitle: {
     "text/vtt": "vtt",
     "application/vtt": "vtt",
   },
-  [assetType.VIDEO_THUMBNAIL]: {
+  video_thumbnail: {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
   },
-  [assetType.CHANNEL_AVATAR]: {
+  channel_avatar: {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",

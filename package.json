@@ -10,7 +10,7 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "check-types": "turbo run check-types",
+    "typecheck": "turbo run typecheck",
     "cf-typegen": "turbo run cf-typegen"
   },
   "dependencies": {
@@ -31,9 +31,6 @@
   "catalog": {
     "zod": "^4.3.6"
   },
-  "overrides": {
-    "@effect/platform-node-shared": "4.0.0"
-  },
   "catalogs": {
     "elysia": {
       "elysia": "^1.4.30",
@@ -47,15 +44,15 @@
       "react-dom": "^19.3.0"
     },
     "effect": {
-      "effect": "4.0.0",
-      "@effect/platform-bun": "4.0.0",
-      "@effect/platform-node": "4.0.0",
-      "@effect/platform-node-shared": "4.0.0",
-      "@effect/sql-pg": "4.0.0"
+      "effect": "4.1.0",
+      "@effect/platform-bun": "4.1.0",
+      "@effect/platform-node": "4.1.0",
+      "@effect/platform-node-shared": "4.1.0",
+      "@effect/sql-pg": "4.1.0"
     },
     "alchemy": {
-      "alchemy": "2.0.0-beta.85",
-      "@alchemy.run/cloudflare": "2.0.0-beta.85",
+      "alchemy": "2.0.0-beta.87",
+      "@alchemy.run/cloudflare": "2.0.0-beta.87",
       "@cloudflare/workers-types": "5.20261002.1"
     },
     "drizzle": {
@@ -78,8 +75,5 @@
       "@base-ui/react": "^1.8.0",
       "class-variance-authority": "^0.7.1"
     }
-  },
-  "patchedDependencies": {
-    "alchemy@2.0.0-beta.83": "patches/alchemy@2.0.0-beta.83.patch"
   }
 }

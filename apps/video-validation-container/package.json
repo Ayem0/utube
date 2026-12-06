@@ -1,0 +1,19 @@
+{
+  "name": "@repo/video-validation-container",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/index.ts --target=bun --format=esm --packages=bundle --outfile=dist/index.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/services": "workspace:*",
+    "@repo/contracts": "workspace:*",
+    "effect": "catalog:effect",
+    "@effect/platform-bun": "catalog:effect"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "workspace:*",
+    "@repo/eslint-config": "workspace:*"
+  }
+}

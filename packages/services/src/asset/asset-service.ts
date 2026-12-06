@@ -21,7 +21,7 @@ export interface AssetServiceApi {
   }: {
     input: Pick<
       AssetInsert,
-      "mimeType" | "ownerUserId" | "sizeBytes" | "type"
+      "mimeType" | "ownerUserId" | "declaredSizeBytes" | "type"
     > & { expiresInSeconds: number };
     effect: (assetId: string) => Effect.Effect<A, E, R>;
   }) => Effect.Effect<
@@ -52,7 +52,7 @@ export class AssetService extends Context.Service<
         yield* assetUploadFactory.validate({
           assetType: input.type,
           mimeType: input.mimeType,
-          sizeBytes: input.sizeBytes,
+          sizeBytes: input.declaredSizeBytes,
         });
         const key = yield* assetUploadFactory.createAssetStorageKey({
           id,
@@ -66,7 +66,7 @@ export class AssetService extends Context.Service<
           bucket: "uploads",
           expiresInSeconds: input.expiresInSeconds,
           mimeType: input.mimeType,
-          sizeBytes: input.sizeBytes,
+          sizeBytes: input.declaredSizeBytes,
         });
 
         const res = yield* Effect.gen(function* () {
@@ -74,7 +74,7 @@ export class AssetService extends Context.Service<
             id,
             ownerUserId: input.ownerUserId,
             mimeType: input.mimeType,
-            sizeBytes: input.sizeBytes,
+            declaredSizeBytes: input.declaredSizeBytes,
             type: input.type,
             key,
             uploadExpiresAt: new Date(

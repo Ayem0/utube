@@ -2,22 +2,24 @@
   "name": "@repo/video-processing-worker",
   "private": true,
   "scripts": {
-    "build": "bun build ./container_src/index.ts --target=bun --outfile=dist/index.mjs"
+    "build": "bun build ./container_src/index.ts --target=bun --outfile=dist/index.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@repo/services": "workspace:*",
     "@repo/types": "workspace:*",
+    "@repo/contracts": "workspace:*",
     "@repo/infra": "workspace:*",
     "effect": "catalog:effect",
+    "@effect/platform-bun": "catalog:effect",
     "alchemy": "catalog:alchemy",
     "@alchemy.run/cloudflare": "catalog:alchemy",
-    "zod": "catalog:",
-    "@cloudflare/containers": "0.3.7",
-    "@effect/platform-bun": "catalog:effect"
+    "@cloudflare/containers": "0.3.7"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
-    "@types/bun": "catalog:tooling"
+    "@types/bun": "catalog:tooling",
+    "@cloudflare/workers-types": "catalog:alchemy"
   }
 }

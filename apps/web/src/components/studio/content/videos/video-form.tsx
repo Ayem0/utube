@@ -5,11 +5,10 @@ import {
   type StudioFullVideo,
 } from '@/lib/queries/get-studio-videos';
 import { uploadToS3 } from '@/lib/s3/upload-to-s3';
-import { assetType } from '@repo/types/enums/asset/asset-type';
 import {
   videoVisibility,
   type VideoVisibility,
-} from '@repo/types/enums/video/video-visibility';
+} from '@repo/types/types/video-visibility';
 import { Button } from '@repo/ui/components/button';
 import { FieldGroup } from '@repo/ui/components/field';
 import { Spinner } from '@repo/ui/components/spinner';
@@ -20,7 +19,7 @@ import {
   StepperTrigger,
 } from '@repo/ui/components/stepper';
 import { formOptions, type AnyFormGroupApi } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { ReactNode, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -44,7 +43,7 @@ const formOpts = formOptions({
     step1: {
       title: '',
       description: null as string | null,
-      visibility: videoVisibility.DRAFT as VideoVisibility,
+      visibility: 'draft' as VideoVisibility,
     },
     step2: {
       thumbnail: undefined as File | undefined,
@@ -57,7 +56,6 @@ const formOpts = formOptions({
 });
 
 export function VideoFormDialog({ videoId }: { videoId: string }) {
-  const qc = useQueryClient();
   const { channel } = useRouteContext({
     from: '/_studio/studio/$channelId/_content/content/videos',
   });
@@ -155,9 +153,9 @@ export function VideoForm({
 }
 
 const visibilityOptions: Array<{ label: string; value: VideoVisibility }> = [
-  { label: 'Private', value: videoVisibility.PRIVATE },
-  { label: 'Unlisted', value: videoVisibility.UNLISTED },
-  { label: 'Public', value: videoVisibility.PUBLIC },
+  { label: 'Private', value: 'private' },
+  { label: 'Unlisted', value: 'unlisted' },
+  { label: 'Public', value: 'public' },
 ];
 
 const MetadataForm = withForm({
@@ -258,7 +256,7 @@ const ThumbnailForm = withForm({
             .assets.post({
               mimeType: value.thumbnail.type,
               sizeBytes: value.thumbnail.size,
-              type: assetType.VIDEO_THUMBNAIL,
+              type: 'video_thumbnail',
             });
           if (!res.data) {
             // set error

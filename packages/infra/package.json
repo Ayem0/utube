@@ -6,10 +6,13 @@
     "./ressources": "./src/ressources/index.ts",
     "./types": "./src/types/index.ts",
     "./workers": "./src/workers/index.ts",
-    "./do": "./src/do/index.ts",
-    "./workflows": "./src/workflows/index.ts"
+    "./dos": "./src/dos/index.ts",
+    "./workflows": "./src/workflows/index.ts",
+    "./containers": "./src/containers/index.ts"
   },
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*"

@@ -88,8 +88,8 @@ export function VideoUploadForm() {
   };
 
   return (
-    <div className="w-xs md:w-lg gap-4 h-150">
-      <DialogHeader className="border-b py-4 px-6">
+    <div className="w-xs md:w-lg h-150 flex flex-col">
+      <DialogHeader className="border-b py-4 px-5">
         <DialogTitle>Upload video</DialogTitle>
       </DialogHeader>
       <form

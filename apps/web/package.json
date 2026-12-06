@@ -6,11 +6,11 @@
     "dev": "vite dev",
     "build": "bun --bun vite build",
     "preview": "bun --bun vite preview",
-    "cf-typegen": "wrangler types",
     "test": "vitest run",
     "lint": "eslint",
     "format": "prettier",
-    "check": "prettier --write . && eslint --fix"
+    "check": "prettier --write . && eslint --fix",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@repo/api-types": "workspace:*",

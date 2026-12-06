@@ -1,32 +1,26 @@
-import {
-  assetStatus,
-  type AssetStatus,
-} from "@repo/types/enums/asset/asset-status";
-import { type AssetType } from "@repo/types/enums/asset/asset-type";
-import {
-  videoAttemptStatus,
-  type VideoAttemptStatus,
-} from "@repo/types/enums/video/video-attempt-status";
-import {
-  videoVisibility,
-  type VideoVisibility,
-} from "@repo/types/enums/video/video-visibility";
-import { type AssetVariant } from "@repo/types/schemas/asset-variant";
-import { type VideoRenditions } from "@repo/types/schemas/video-renditions";
-
+import { type VideoRenditions } from "@repo/types/effect/schemas";
+import { type AssetStatus } from "@repo/types/types/asset-status";
+import { type AssetType } from "@repo/types/types/asset-type";
+import { type AssetVariant } from "@repo/types/types/asset-variant";
+import { type VideoProcessingAttemptStatus } from "@repo/types/types/video-processing-attempt-status";
+import { type VideoVisibility } from "@repo/types/types/video-visibility";
 import {
   boolean,
   index,
   integer,
   jsonb,
   numeric,
+  pgEnum,
   pgTable,
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+
+// #region BetterAuth tables
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -108,7 +102,59 @@ export const jwks = pgTable("jwks", {
   expiresAt: timestamp("expires_at"),
 });
 
+// #endregion
+
+// #region Custom enums
+/**
+ * Utility function to ensure all enum values are covered
+ */
+export const exhaustive =
+  <T>() =>
+  <const U extends readonly [T, ...T[]]>(
+    values: U & ([T] extends [U[number]] ? unknown : never),
+  ): U =>
+    values;
+
+export const videoVisibilityEnum = pgEnum(
+  "video_visiblity",
+  exhaustive<VideoVisibility>()(["draft", "public", "unlisted", "private"]),
+);
+
+export const videoProcessingAttemptStatusEnum = pgEnum(
+  "video_processing_attempt_status",
+  exhaustive<VideoProcessingAttemptStatus>()([
+    "failed",
+    "running",
+    "succeeded",
+  ]),
+);
+
+export const assetStatusEnum = pgEnum(
+  "asset_status",
+  exhaustive<AssetStatus>()([
+    "failed",
+    "pending",
+    "processing",
+    "ready",
+    "uploaded",
+    "validating",
+  ]),
+);
+
+export const assetTypeEnum = pgEnum(
+  "asset_type",
+  exhaustive<AssetType>()([
+    "audio",
+    "channel_avatar",
+    "subtitle",
+    "video",
+    "video_thumbnail",
+  ]),
+);
+// #endregion
+
 // #region Custom tables
+
 export const video = pgTable(
   "video",
   {
@@ -131,15 +177,15 @@ export const video = pgTable(
       () => videoPlayback.id,
       { onDelete: "no action" },
     ),
-    latestAttemptId: uuid("latest_attempt_id").references(
-      (): AnyPgColumn => videoAttempt.id,
+    latestProcessingAttemptId: uuid("latest_processing_attempt_id").references(
+      (): AnyPgColumn => videoProcessingAttempt.id,
       { onDelete: "no action" },
     ),
     title: text("title").notNull(),
     description: text("description"),
-    visibility: smallint("visibility")
+    visibility: videoVisibilityEnum("visibility")
       .notNull()
-      .default(videoVisibility.DRAFT)
+      .default("draft")
       .$type<VideoVisibility>(),
     duration: numeric("duration", { mode: "number" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -157,53 +203,47 @@ export const video = pgTable(
       table.currentThumbnailAssetId,
     ),
     index("video_currentPlaybackId_idx").on(table.currentPlaybackId),
-    index("video_latestAttemptId_idx").on(table.latestAttemptId),
+    index("video_latestProcessingAttemptId_idx").on(
+      table.latestProcessingAttemptId,
+    ),
   ],
 );
 
-export const videoAttempt = pgTable(
-  "video_attempt",
+export const videoProcessingAttempt = pgTable(
+  "video_processing_attempt",
   {
     id: uuid("id").primaryKey(),
-    videoId: uuid("video_id")
-      .notNull()
-      .references(() => video.id, { onDelete: "no action" }),
 
     assetId: uuid("asset_id")
       .notNull()
       .references(() => asset.id, { onDelete: "no action" }),
-    status: smallint("status")
+
+    attemptNumber: smallint("attempt_number").notNull(),
+
+    executionId: text("execution_id").notNull(),
+
+    status: videoProcessingAttemptStatusEnum("status")
       .notNull()
-      .default(videoAttemptStatus.WAITING_FOR_UPLOAD)
-      .$type<VideoAttemptStatus>(),
+      .default("running")
+      .$type<VideoProcessingAttemptStatus>(),
 
     processingVersion: integer("processing_version").notNull().default(1),
-    failureCode: text("failure_code"),
+
+    retryable: boolean("retrable"),
     failureMessage: text("failure_message"),
 
-    startedAt: timestamp("started_at", {
-      withTimezone: true,
-    }),
-    completedAt: timestamp("completed_at", {
-      withTimezone: true,
-    }),
-
-    createdAt: timestamp("created_at", {
-      withTimezone: true,
-    })
-      .defaultNow()
-      .notNull(),
-
-    updatedAt: timestamp("updated_at", {
-      withTimezone: true,
-    })
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    completedAt: timestamp("completed_at"),
+    updatedAt: timestamp("updated_at")
       .defaultNow()
       .$onUpdate(() => new Date())
       .notNull(),
   },
   (table) => [
-    index("video_attempt_videoId_idx").on(table.videoId),
     index("video_attempt_assetId_idx").on(table.assetId),
+    unique(
+      "video_processing_attempt_assetIdAndExecutionIdAndAttemptNumber_unique",
+    ).on(table.assetId, table.attemptNumber, table.executionId),
   ],
 );
 
@@ -213,7 +253,8 @@ export const videoPlayback = pgTable(
     id: uuid("id").primaryKey(),
     attemptId: uuid("attempt_id")
       .notNull()
-      .references((): AnyPgColumn => videoAttempt.id, {
+      .unique()
+      .references((): AnyPgColumn => videoProcessingAttempt.id, {
         onDelete: "no action",
       }),
     hlsMasterKey: text("hls_master_key").notNull(),
@@ -237,11 +278,15 @@ export const asset = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "no action" }),
     mimeType: text("mime_type").notNull(),
-    sizeBytes: numeric("size_bytes", { mode: "number" }).notNull(),
-    type: smallint("type").notNull().$type<AssetType>(),
-    status: smallint("status")
+    declaredSizeBytes: numeric("declare_size_bytes", {
+      mode: "number",
+    }).notNull(),
+    actualSizeBytes: numeric("actual_size_bytes", { mode: "number" }),
+    eTag: text("etag"),
+    type: assetTypeEnum("type").notNull().$type<AssetType>(),
+    status: assetStatusEnum("status")
       .notNull()
-      .default(assetStatus.PENDING)
+      .default("pending")
       .$type<AssetStatus>(),
     variants: jsonb("variants").$type<AssetVariant>(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -299,7 +344,7 @@ export const schema = {
   asset,
   channel,
   videoPlayback,
-  videoAttempt,
+  videoProcessingAttempt,
 } as const;
 
 export type Schema = typeof schema;

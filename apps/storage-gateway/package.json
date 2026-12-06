@@ -1,18 +1,17 @@
 {
-    "name": "@repo/storage-gateway",
-    "private": true,
-    "scripts": {
-        "dev": "wrangler dev -c wrangler.jsonc --port 8790 --inspector-port 9233 --persist-to ../../.cloudflare-dev",
-        "cf-typegen": "wrangler types"
-    },
-    "dependencies": {
-        "@repo/services": "workspace:*",
-        "@repo/types": "workspace:*",
-        "@repo/infra": "workspace:*",
-        "effect": "catalog:effect"
-    },
-    "devDependencies": {
-        "@repo/eslint-config": "workspace:*",
-        "@repo/typescript-config": "workspace:*"
-    }
+  "name": "@repo/storage-gateway",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/services": "workspace:*",
+    "@repo/types": "workspace:*",
+    "@repo/infra": "workspace:*",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*"
+  }
 }

@@ -1,5 +1,5 @@
 import { channel } from "@repo/db/schema";
-import { Channel } from "@repo/db/types";
+import type { Channel } from "@repo/db/types";
 import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
 import { Context, Effect, Layer, UndefinedOr } from "effect";

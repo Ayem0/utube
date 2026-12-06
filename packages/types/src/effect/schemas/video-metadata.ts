@@ -24,50 +24,51 @@ export type VideoMetadataFormatValidated = Schema.Schema.Type<
 export const VideoMetadataSchema = Schema.Struct({
   streams: Schema.optional(
     Schema.Array(
-      Schema.Struct({
-        index: Schema.Number,
+      Schema.Unknown,
+      // Schema.Struct({
+      //   index: Schema.Number,
 
-        codec_type: Schema.optional(Schema.String),
-        codec_name: Schema.optional(Schema.String),
+      //   codec_type: Schema.optional(Schema.String),
+      //   codec_name: Schema.optional(Schema.String),
 
-        width: Schema.optional(Schema.Number),
-        height: Schema.optional(Schema.Number),
+      //   width: Schema.optional(Schema.Number),
+      //   height: Schema.optional(Schema.Number),
 
-        bit_rate: Schema.optional(Schema.NumberFromString),
-        nb_frames: Schema.optional(Schema.NumberFromString),
+      //   bit_rate: Schema.optional(Schema.NumberFromString),
+      //   nb_frames: Schema.optional(Schema.NumberFromString),
 
-        r_frame_rate: Schema.optional(Schema.String),
-        avg_frame_rate: Schema.optional(Schema.String),
+      //   r_frame_rate: Schema.optional(Schema.String),
+      //   avg_frame_rate: Schema.optional(Schema.String),
 
-        pix_fmt: Schema.optional(Schema.String),
+      //   pix_fmt: Schema.optional(Schema.String),
 
-        display_aspect_ratio: Schema.optional(Schema.String),
+      //   display_aspect_ratio: Schema.optional(Schema.String),
 
-        channels: Schema.optional(Schema.Number),
-        sample_rate: Schema.optional(Schema.NumberFromString),
+      //   channels: Schema.optional(Schema.Number),
+      //   sample_rate: Schema.optional(Schema.NumberFromString),
 
-        color_space: Schema.optional(Schema.String),
-        color_transfer: Schema.optional(Schema.String),
-        color_primaries: Schema.optional(Schema.String),
-        disposition: Schema.optional(
-          Schema.Struct({
-            default: Schema.optional(Schema.BooleanFromBit),
-          }),
-        ),
+      //   color_space: Schema.optional(Schema.String),
+      //   color_transfer: Schema.optional(Schema.String),
+      //   color_primaries: Schema.optional(Schema.String),
+      //   disposition: Schema.optional(
+      //     Schema.Struct({
+      //       default: Schema.optional(Schema.BooleanFromBit),
+      //     }),
+      //   ),
 
-        tags: Schema.optional(
-          Schema.Struct({
-            rotate: Schema.optional(Schema.NumberFromString),
-          }),
-        ),
-        side_data_list: Schema.optional(
-          Schema.Array(
-            Schema.Struct({
-              rotation: Schema.optional(Schema.Number),
-            }),
-          ),
-        ),
-      }),
+      //   tags: Schema.optional(
+      //     Schema.Struct({
+      //       rotate: Schema.optional(Schema.NumberFromString),
+      //     }),
+      //   ),
+      //   side_data_list: Schema.optional(
+      //     Schema.Array(
+      //       Schema.Struct({
+      //         rotation: Schema.optional(Schema.Number),
+      //       }),
+      //     ),
+      //   ),
+      // }),
     ),
   ),
   format: Schema.optional(VideoMetadataFormatSchema),
@@ -169,11 +170,13 @@ export type VideoMetadataAudioStream = Schema.Schema.Type<
   typeof VideoMetadataAudioStreamSchema
 >;
 
-export const VideoMetadataValidated = Schema.Struct({
-  videoStream: VideoMetadataVideoStreamSchema,
-  audioStream: Schema.optional(VideoMetadataAudioStreamSchema),
-  format: VideoMetadataFormatValidatedSchema,
-});
+export const VideoMetadataValidated = Schema.toType(
+  Schema.Struct({
+    videoStream: VideoMetadataVideoStreamSchema,
+    audioStream: Schema.optional(VideoMetadataAudioStreamSchema),
+    format: VideoMetadataFormatValidatedSchema,
+  }),
+);
 
 export type VideoMetadataVideoStream = Schema.Schema.Type<
   typeof VideoMetadataVideoStreamSchema

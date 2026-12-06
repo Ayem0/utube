@@ -1,9 +1,6 @@
 import type { DataTableFeatures } from '@/components/data-table/data-table-features';
 import type { StudioLightVideo } from '@/lib/queries/get-studio-videos';
-import type { VideoVisibility } from '@repo/types/enums/video/video-visibility';
-import {
-  videoVisibility
-} from '@repo/types/enums/video/video-visibility';
+import type { VideoVisibility } from '@repo/types/types/video-visibility';
 import { Badge } from '@repo/ui/components/badge';
 import { Button } from '@repo/ui/components/button';
 import { Checkbox } from '@repo/ui/components/checkbox';
@@ -17,25 +14,25 @@ const visibilityToLabelAndColor = (
   visibility: VideoVisibility,
 ): { label: string; color: string; icon: LucideIcon } => {
   switch (visibility) {
-    case videoVisibility.DRAFT:
+    case 'draft':
       return {
         label: 'Draft',
         color: 'bg-secondary text-primary',
         icon: FilePen,
       };
-    case videoVisibility.PRIVATE:
+    case 'private':
       return {
         label: 'Private',
         color: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
         icon: Lock,
       };
-    case videoVisibility.UNLISTED:
+    case 'unlisted':
       return {
         label: 'Unlisted',
         color: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
         icon: Link,
       };
-    case videoVisibility.PUBLIC:
+    case 'public':
       return {
         label: 'Public',
         color:
@@ -48,7 +45,7 @@ const visibilityToLabelAndColor = (
 const columHelper = createColumnHelper<DataTableFeatures, StudioLightVideo>();
 
 export const videoTableColumns = columHelper.columns([
-  columHelper.accessor("id", {
+  columHelper.accessor('id', {
     header: ({ table }) => (
       <Checkbox
         checked={table.getIsAllPageRowsSelected()}
@@ -65,8 +62,8 @@ export const videoTableColumns = columHelper.columns([
       />
     ),
   }),
-  columHelper.accessor("title", {
-header: 'Video',
+  columHelper.accessor('title', {
+    header: 'Video',
     cell: ({ row }) => {
       const navigate = useNavigate({
         from: '/studio/$channelId/content/videos',
@@ -104,7 +101,7 @@ header: 'Video',
       );
     },
   }),
-  columHelper.accessor("visibility", {
+  columHelper.accessor('visibility', {
     header: 'Visibility',
     cell: ({ row }) => {
       const {
@@ -125,10 +122,7 @@ header: 'Video',
       );
     },
   }),
-    
-  
-])
-
+]);
 
 // export const videoTableColumns: Array<ColumnDef<StudioLightVideo>> = [
 //   {

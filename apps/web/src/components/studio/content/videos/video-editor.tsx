@@ -4,11 +4,9 @@ import { getApi } from '@/lib/api/api';
 import type { StudioFullVideo } from '@/lib/queries/get-studio-videos';
 import { getStudioVideoQueryOptions } from '@/lib/queries/get-studio-videos';
 import { useWs } from '@/lib/ws/ws-provider';
-import { videoPlaybackStatus } from '@repo/types/enums/video/video-playback-status';
-import type { VideoVisibility } from '@repo/types/enums/video/video-visibility';
-import { videoVisibility } from '@repo/types/enums/video/video-visibility';
 import type { VideoPutSchema } from '@repo/types/schemas/video-upload';
 import { videoPutSchema } from '@repo/types/schemas/video-upload';
+import type { VideoVisibility } from '@repo/types/types/video-visibility';
 import { Button } from '@repo/ui/components/button';
 import { FieldGroup } from '@repo/ui/components/field';
 import { Spinner } from '@repo/ui/components/spinner';
@@ -26,10 +24,8 @@ export function VideoEditor({ videoId }: { videoId: string }) {
   const { channel } = useRouteContext({
     from: '/_studio/studio/$channelId/_content/content/videos',
   });
-  const qc = useQueryClient();
-  const { data, isRefetching, error, isLoading, refetch } = useQuery(
+  const { data, isLoading, refetch, isRefetching } = useQuery(
     getStudioVideoQueryOptions({ channelId: channel.id, videoId }),
-    qc,
   );
   const [currenntTab, setCurrentTab] = useState(0);
   const steps = useMemo(
@@ -42,11 +38,12 @@ export function VideoEditor({ videoId }: { videoId: string }) {
 
   useWs('video.upload.updated', (msg) => {
     if (channel.id !== msg.channelId || msg.videoId !== videoId) return;
+    if (isRefetching) return;
     refetch();
   });
 
   return (
-    <div className="p-6 flex w-lg flex-col">
+    <div className="p-6 flex w-full flex-col">
       <Stepper value={currenntTab} onValueChange={setCurrentTab}>
         <StepperList>
           {steps.map((t) => (
@@ -61,7 +58,7 @@ export function VideoEditor({ videoId }: { videoId: string }) {
           </div>
         ) : data ? (
           <StepperContent value={0} className="flex w-full">
-            <div className="flex flex-row w-full gap-6">
+            <div className="grid grid-cols-2 w-full gap-6">
               <VideoMetadataForm
                 channelId={channel.id}
                 videoId={data.id}
@@ -70,10 +67,9 @@ export function VideoEditor({ videoId }: { videoId: string }) {
                 visibility={data.visibility}
               />
               <VideoPreview
-                dashManifestUrl={data.playback?.dashManifestUrl ?? null}
-                hlsMasterUrl={data.playback?.hlsMasterUrl ?? null}
-                storyboardUrl={data.playback?.storyboardUrl ?? null}
-                status={data.playback?.status ?? videoPlaybackStatus.PROCESSING}
+                status={data.source.status}
+                playback={data.playback}
+                videoId={videoId}
               />
             </div>
           </StepperContent>
@@ -113,9 +109,9 @@ type VideoMetadataFormProps = Pick<
 };
 
 const visibilityOptions: Array<{ label: string; value: VideoVisibility }> = [
-  { label: 'Private', value: videoVisibility.PRIVATE },
-  { label: 'Unlisted', value: videoVisibility.UNLISTED },
-  { label: 'Public', value: videoVisibility.PUBLIC },
+  { label: 'Private', value: 'private' },
+  { label: 'Unlisted', value: 'unlisted' },
+  { label: 'Public', value: 'public' },
 ];
 
 export function VideoMetadataForm({
@@ -152,7 +148,7 @@ export function VideoMetadataForm({
   });
 
   return (
-    <form onSubmit={form.handleSubmit} className="flex w-full">
+    <form onSubmit={form.handleSubmit} className="">
       <FieldGroup>
         <form.AppField name="title">
           {(field) => (
@@ -181,9 +177,7 @@ export function VideoMetadataForm({
             <field.Select
               label="Visiblity"
               placeholder="Visibility"
-              defaultValue={
-                visibility === videoVisibility.DRAFT ? undefined : visibility
-              }
+              defaultValue={visibility === 'draft' ? undefined : visibility}
               items={visibilityOptions}
               field={field}
               required
@@ -195,21 +189,23 @@ export function VideoMetadataForm({
   );
 }
 
-type VideoPreviwProps = NonNullable<StudioFullVideo['playback']>;
+type VideoPreviwProps = {
+  playback: StudioFullVideo['playback'];
+  status: StudioFullVideo['source']['status'];
+} & {
+  videoId: string;
+};
 
-export function VideoPreview({
-  dashManifestUrl,
-  hlsMasterUrl,
-  storyboardUrl,
-  status,
-}: VideoPreviwProps) {
-  if (status === videoPlaybackStatus.PROCESSING) {
+export function VideoPreview({ playback, status, videoId }: VideoPreviwProps) {
+  if (status !== 'failed' && status !== 'ready') {
     return (
       <div className="flex w-full items-center justify-center">
         <Spinner />
       </div>
     );
-  } else if (status === videoPlaybackStatus.FAILED) {
+  }
+
+  if (status === 'failed') {
     return (
       <div className="flex w-full items-center justify-center flex-col">
         <h1>Video processing failed</h1>
@@ -223,21 +219,18 @@ export function VideoPreview({
         </div>
       </div>
     );
-  } else if (
-    status === videoPlaybackStatus.READY &&
-    dashManifestUrl &&
-    hlsMasterUrl &&
-    storyboardUrl
-  ) {
+  }
+
+  if (status === 'ready' && playback) {
     return (
-      <div className="w-xs">
+      <div className="flex flex-1 min-w-0">
         <VideoPlayer
-          hlsMasterUrl={hlsMasterUrl}
+          hlsMasterUrl={playback.hlsMasterUrl}
           defaultTime={0}
-          exp={100000000000000}
-          token={''}
-          videoId={''}
-          storyboardUrl={storyboardUrl}
+          exp={playback.exp}
+          token={playback.token}
+          videoId={videoId}
+          storyboardUrl={playback.storyboardUrl}
         />
       </div>
     );

@@ -1,4 +1,4 @@
-import type { AssetType } from "@repo/types/enums/asset/asset-type";
+import type { AssetType } from "@repo/types/types/asset-type";
 import { Context, Effect, Layer } from "effect";
 import {
   InvalidMediaTypeError,

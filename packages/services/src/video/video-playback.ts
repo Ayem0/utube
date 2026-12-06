@@ -4,8 +4,8 @@ import { VideoPlaybackError } from "./video-errors";
 
 export interface VideoPlaybackApi {
   createPlaybackToken: (params: {
-    videoId: string;
-    playbackId: string;
+    sourceVideoAssetId: string;
+    attemptId: string;
     durationSeconds: number;
   }) => Effect.Effect<{ token: string; exp: number }, VideoPlaybackError>;
   validatePlaybackToken: (params: {
@@ -14,8 +14,8 @@ export interface VideoPlaybackApi {
   }) => Effect.Effect<boolean, never>;
   refreshToken: (params: {
     oldToken: string;
-    videoId: string;
-    playbackId: string;
+    sourceVideoAssetId: string;
+    attemptId: string;
     durationSeconds: number;
   }) => Effect.Effect<{ token: string; exp: number }, VideoPlaybackError>;
 }
@@ -48,8 +48,8 @@ export class VideoPlayback extends Context.Service<
   make: Effect.gen(function* () {
     const cfg = yield* VideoPlaybackConfig;
     const createPlaybackToken: VideoPlaybackApi["createPlaybackToken"] = ({
-      videoId,
-      playbackId,
+      sourceVideoAssetId,
+      attemptId,
       durationSeconds,
     }) =>
       Effect.tryPromise({
@@ -59,7 +59,7 @@ export class VideoPlayback extends Context.Service<
           const deltaAllowed = 15 * 60;
           const exp = Math.floor(now + durationSeconds + deltaAllowed);
           const hmacExp = exp - MAX_TTL;
-          const data = `${exp}/${videoId}/${playbackId}/`;
+          const data = `${exp}/${sourceVideoAssetId}/${attemptId}/`;
           const signature = await crypto.subtle.sign(
             "HMAC",
             key,
@@ -82,10 +82,15 @@ export class VideoPlayback extends Context.Service<
 
     return {
       createPlaybackToken: createPlaybackToken,
-      refreshToken: ({ oldToken, videoId, playbackId, durationSeconds }) =>
+      refreshToken: ({
+        oldToken,
+        attemptId,
+        sourceVideoAssetId,
+        durationSeconds,
+      }) =>
         Effect.gen(function* () {
           const isValid = yield* Effect.tryPromise({
-            try: async (signal) => {
+            try: async () => {
               const key = await importHmacKey(Redacted.value(cfg.secret));
               const [expStr, msg] = oldToken.split(".");
               const now = Math.floor(Date.now() / 1000);
@@ -99,7 +104,7 @@ export class VideoPlayback extends Context.Service<
 
               const encodedExp = exp + MAX_TTL;
 
-              const data = `${encodedExp}/${videoId}/${playbackId}/`;
+              const data = `${encodedExp}/${sourceVideoAssetId}/${attemptId}/`;
 
               const signature = await crypto.subtle.verify(
                 "HMAC",
@@ -127,8 +132,8 @@ export class VideoPlayback extends Context.Service<
             });
 
           return yield* createPlaybackToken({
-            videoId,
-            playbackId,
+            sourceVideoAssetId,
+            attemptId,
             durationSeconds,
           });
         }),

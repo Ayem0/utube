@@ -1,7 +1,9 @@
 {
   "name": "@repo/ws",
   "private": true,
-  "scripts": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",

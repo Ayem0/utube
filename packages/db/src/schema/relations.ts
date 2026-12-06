@@ -25,7 +25,7 @@ export const relations = defineRelations(schema, (r) => ({
     }),
     playback: r.one.videoPlayback({
       from: r.video.currentPlaybackId,
-      to: r.videoPlayback.videoId,
+      to: r.videoPlayback.id,
     }),
     currentThumbnailAsset: r.one.asset({
       from: r.video.currentThumbnailAssetId,

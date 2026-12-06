@@ -1,8 +1,8 @@
 import { Context, Effect, Layer, Stream } from "effect";
 import { FileSystem } from "effect/FileSystem";
+import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
-import type { Scope } from "effect/Scope";
 import { VideoStoryboardError } from "./video-errors";
 import {
   VideoStoryboardConfig,
@@ -11,10 +11,14 @@ import {
 
 interface VideoStoryboardGeneratorService {
   generate: (params: {
-    originalPath: string;
+    url: string;
     outputDir: string;
     duration: number;
-  }) => Effect.Effect<void, VideoStoryboardError, ChildProcessSpawner | Scope>;
+  }) => Effect.Effect<
+    void,
+    VideoStoryboardError | PlatformError,
+    ChildProcessSpawner
+  >;
 }
 
 export class VideoStoryboardGenerator extends Context.Service<
@@ -26,89 +30,38 @@ export class VideoStoryboardGenerator extends Context.Service<
     const fs = yield* FileSystem;
 
     return {
-      generate: ({ originalPath, outputDir, duration }) =>
-        Effect.gen(function* () {
-          const dir = `${outputDir}/storyboard`;
-          yield* fs.makeDirectory(dir);
-          const storyboardArgs = buildStoryboardArgs(
-            originalPath,
-            dir,
-            duration,
-            cfg,
-          );
+      generate: Effect.fn("VideoStoryboardGenerator.generate")(function* ({
+        url,
+        outputDir,
+        duration,
+      }) {
+        const dir = `${outputDir}/storyboard`;
+        yield* fs.makeDirectory(dir);
+        const storyboardArgs = buildStoryboardArgs(url, dir, duration, cfg);
 
-          const spawn = yield* ChildProcess.make("ffmpeg", storyboardArgs, {
-            stderr: "pipe",
-            stdout: "pipe",
+        const spawn = yield* ChildProcess.make("ffmpeg", storyboardArgs, {
+          stderr: "pipe",
+          stdout: "pipe",
+        });
+
+        const [exitCode, stderr] = yield* Effect.all(
+          [
+            spawn.exitCode,
+            spawn.stderr.pipe(Stream.decodeText, Stream.mkString),
+          ],
+          { concurrency: "unbounded" },
+        );
+        if (exitCode !== 0)
+          return yield* new VideoStoryboardError({
+            cause: stderr,
+            message: `Ffmpeg exited with code ${exitCode}`,
           });
 
-          const [exitCode, stderr] = yield* Effect.all(
-            [
-              spawn.exitCode,
-              spawn.stderr.pipe(Stream.decodeText, Stream.mkString),
-            ],
-            { concurrency: "unbounded" },
-          );
-          if (exitCode !== 0)
-            return yield* new VideoStoryboardError({
-              cause: stderr,
-              message: `Ffmpeg exited with code ${exitCode}`,
-            });
-
-          yield* fs.writeFileString(
-            `${dir}/storyboard.vtt`,
-            createStoryboardVTTString({ cfg, duration }),
-          );
-        }).pipe(
-          Effect.catchCause(
-            (c) =>
-              new VideoStoryboardError({
-                cause: c,
-                message: "Error generating storyboard",
-              }),
-          ),
-        ),
-      // Effect.tryPromise({
-      //   try: async () => {
-      //     const storyboardArgs = buildStoryboardArgs(
-      //       originalPath,
-      //       outputDir,
-      //       duration,
-      //       cfg,
-      //     );
-
-      //     await Bun.$`mkdir -p ${outputDir}`;
-      //     const storyboardProc = Bun.spawn(storyboardArgs, {
-      //       stdout: "pipe",
-      //       stderr: "pipe",
-      //     });
-      //     const storyboardExit = await storyboardProc.exited;
-      //     if (storyboardExit !== 0) {
-      //       const stderr = await new Response(storyboardProc.stderr).text();
-      //       throw new Error(
-      //         `ffmpeg exited with code ${storyboardExit}: ${stderr}`,
-      //       );
-      //     } else {
-      //       const stdout = await new Response(storyboardProc.stdout).text();
-      //       console.log("Generated storyboard with stdout:", stdout);
-      //     }
-
-      //     await generateStoryboardVTTFile({ outputDir, duration, cfg });
-      //     const paths = await Array.fromAsync(
-      //       new Bun.Glob("**/storyboard*.*").scan({
-      //         cwd: outputDir,
-      //         absolute: true,
-      //       }),
-      //     );
-      //     console.log("Generated storyboard", paths);
-      //     return paths;
-      //   },
-      //   catch: (e) =>
-      //     new VideoStoryboardError({
-      //       cause: e,
-      //       message: "Error generating storyboard",
-      //     }),
-      // }),
+        yield* fs.writeFileString(
+          `${dir}/storyboard.vtt`,
+          createStoryboardVTTString({ cfg, duration }),
+        );
+      }, Effect.scoped),
     };
   }),
 }) {

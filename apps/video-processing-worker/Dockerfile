@@ -1,9 +1,29 @@
-FROM oven/bun:1.4.2-alpine AS base
+ARG BUN_VERSION=1.4.2
+ARG ALPINE_VERSION=3.24
 
-# Install ffmpeg and ca-certificates
+FROM oven/bun:${BUN_VERSION}-alpine AS bun-runtime
+
+FROM alpine:${ALPINE_VERSION} AS base
+
+ARG FFMPEG_VERSION=8.1.3-r0
+
 RUN apk add --no-cache \
-    ffmpeg \
-    ca-certificates
+    "ffmpeg=${FFMPEG_VERSION}" \
+    ca-certificates \
+    libgcc \
+    libstdc++
+
+COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
+
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx \
+    && mkdir -p /usr/local/bun-node-fallback-bin \
+    && ln -s /usr/local/bin/bun /usr/local/bun-node-fallback-bin/node
+
+ENV BUN_INSTALL_BIN=/usr/local/bin
+ENV BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+ENV PATH="${PATH}:/usr/local/bun-node-fallback-bin"
+
+
 WORKDIR /app
 
 # Stage 1: Prune the monorepo
@@ -28,7 +48,7 @@ RUN bun install --frozen-lockfile
 # Copy actual source files
 COPY --from=pruner /app/out/full/ .
 
-# Build the app using Turbo (which runs the vite build script)
+# Build the app using Turbo
 RUN bunx turbo run build --filter=@repo/video-processing-worker
 
 
@@ -44,5 +64,6 @@ WORKDIR /app/apps/video-processing-worker
 
 # Expose 8080 port (match src/index.ts VideoProcessingContainer default port)
 EXPOSE 8080
+
 # Run the index.ts file using the bun runtime
 CMD ["bun", "run", "dist/index.mjs"]

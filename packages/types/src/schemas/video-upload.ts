@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { videoVisibility } from "../enums/video/video-visibility";
+// import { videoVisibility } from "../enums/video/video-visibility";
+import { videoVisibility } from "../types/video-visibility";
 
 export const videoPutSchema = z.object({
   title: z
@@ -9,7 +10,7 @@ export const videoPutSchema = z.object({
   description: z
     .string()
     .max(1024, "Description cannot be longer than 1024 characters")
-    .or(z.null()),
+    .nullable(),
   visibility: z.enum(videoVisibility, "Invalid visibility"),
 });
 

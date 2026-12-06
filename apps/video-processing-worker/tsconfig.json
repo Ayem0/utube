@@ -4,7 +4,7 @@
     "outDir": "dist",
     "strictNullChecks": true,
     "module": "ESNext",
-    "types": ["bun"],
+    "types": ["bun", "@cloudflare/workers-types"],
     "target": "ES2022",
 
     /* Bundler mode */
@@ -22,5 +22,6 @@
     "noUncheckedSideEffectImports": true,
   },
   "include": ["**/*.ts"],
+  
   "exclude": ["node_modules", "dist"],
 }

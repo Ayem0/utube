@@ -1,3 +1,5 @@
+import type { Channel } from '@/lib/queries/get-channels';
+import { setSelectedChannelCookie } from '@/lib/serverFn/set-selected-channel-cookie';
 import {
   Avatar,
   AvatarFallback,
@@ -11,8 +13,6 @@ import {
 } from '@repo/ui/components/dropdown-menu';
 import { useRouteContext, useRouter } from '@tanstack/react-router';
 import { Check, Users } from 'lucide-react';
-import type { Channel } from '@repo/db/types';
-import { setSelectedChannelCookie } from '@/lib/serverFn/set-selected-channel-cookie';
 
 export function ChannelSwitcher() {
   const { channels, selectedChannel } = useRouteContext({ from: '/_app' });
@@ -52,10 +52,7 @@ export function ChannelSwitcherItem({
       <div className="flex flex-row items-center justify-between w-full">
         <div className="flex flex-row items-center gap-2">
           <Avatar>
-            <AvatarImage
-              src={channel?.avatarUrl ?? undefined}
-              alt={channel?.name ?? undefined}
-            />
+            <AvatarImage src={undefined} alt={channel?.name ?? undefined} />
             <AvatarFallback className="rounded-4xl">
               {channel?.name?.[0]?.toUpperCase() ?? 'U'}
             </AvatarFallback>

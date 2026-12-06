@@ -1,4 +1,4 @@
-import type { WSEvent } from '@repo/types/schemas/ws-events';
+import type { WSEvent } from '@repo/types/types/ws-events';
 import {
   createContext,
   useContext,
