@@ -57,7 +57,7 @@ export function VideoEditor({ videoId }: { videoId: string }) {
             <Spinner />
           </div>
         ) : data ? (
-          <StepperContent value={0} className="flex w-full">
+          <StepperContent value={0} tabIndex={undefined} className="flex w-full">
             <div className="grid grid-cols-2 w-full gap-6">
               <VideoMetadataForm
                 channelId={channel.id}

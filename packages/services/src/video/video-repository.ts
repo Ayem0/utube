@@ -266,7 +266,7 @@ export class VideoRepository extends Context.Service<
             .where(
               and(
                 eq(video.id, videoId),
-                isNotNull(video.duration),
+                // isNotNull(video.duration),
                 userId
                   ? or(
                       or(
@@ -292,7 +292,7 @@ export class VideoRepository extends Context.Service<
                   onDefined: (row) =>
                     Effect.succeed({
                       ...row,
-                      durationSeconds: row.durationSeconds!,
+                      durationSeconds: row.durationSeconds ?? 0,
                     }),
                 }),
               ),

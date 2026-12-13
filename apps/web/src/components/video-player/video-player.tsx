@@ -18,6 +18,7 @@ import { VideoPlayerContainer } from './video-player-container';
 import { VideoPlayerOverlay } from './video-player-overlay';
 import { VideoPlayerSource } from './video-player-source';
 import { VTTTrack } from './vtt-track';
+import { useCallback } from 'react';
 
 export type VideoPlayerProps = {
   videoId: string;
@@ -36,13 +37,13 @@ export function VideoPlayer({
   defaultTime,
   storyboardUrl,
 }: VideoPlayerProps) {
-  const refreshQuery = async () => {
+  const refreshQuery = useCallback(async () => {
     const res = await getApi().video({ id: videoId }).refresh.get();
     if (!res.data) {
       throw new Error('Failed to refresh token');
     }
     return res.data;
-  };
+  }, [videoId]) ;
   return (
     <ClientOnly>
       <PlayerProvider player={watchPlayer}>

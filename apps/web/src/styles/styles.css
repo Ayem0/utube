@@ -16,3 +16,12 @@ html {
 .dark {
   --frosted-glass: rgba(15, 15, 15, 0.8);
 }
+
+
+:root {
+  --header-height: 56px;
+}
+
+html {
+  scroll-padding-top: var(--header-height);
+}

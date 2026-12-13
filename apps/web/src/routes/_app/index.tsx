@@ -1,6 +1,6 @@
-import { createFileRoute } from '@tanstack/react-router';
 import type { FakeVideo } from '@/components/home/home-feed';
 import { HomeFeed } from '@/components/home/home-feed';
+import { createFileRoute } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/_app/')({ component: App });
 

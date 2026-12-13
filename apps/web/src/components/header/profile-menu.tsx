@@ -31,8 +31,8 @@ export function ProfileMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button variant="secondary" size="icon" className="rounded-2xl">
-            <Avatar className="h-8 w-8 rounded-lg">
+          <Button variant="secondary" size="icon-lg" className="rounded-2xl">
+            <Avatar className="size-9 rounded-lg">
               <AvatarImage
                 src={user.image ?? undefined}
                 alt={user.name ?? undefined}

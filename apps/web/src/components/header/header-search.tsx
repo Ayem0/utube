@@ -1,11 +1,11 @@
-import { Button } from '@repo/ui/components/button';
-import { ButtonGroup } from '@repo/ui/components/button-group';
+import { Button } from '@repo/ui-sdk/components/button';
+import { ButtonGroup } from '@repo/ui-sdk/components/button-group';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from '@repo/ui/components/input-group';
-import { cn } from '@repo/ui/lib/utils';
+} from '@repo/ui-sdk/components/input-group';
+import { cn } from '@repo/ui-sdk/lib/utils';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, Search, SearchIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -93,7 +93,7 @@ function HeaderSearchInput({
         className,
       )}
     >
-      <InputGroup className="h-10 has-[[data-slot=input-group-control]:focus-visible]:[&_svg]:block w-full max-w-134 has-[[data-slot=input-group-control]:focus-visible]:max-w-142 rounded-full bg-background!">
+      <InputGroup className="h-10 has-[[data-slot=input-group-control]:focus-visible]:[&_svg]:block w-full max-w-134 has-[[data-slot=input-group-control]:focus-visible]:max-w-142 rounded-l-full bg-background!">
         <InputGroupInput
           id={id}
           aria-label="Search input"

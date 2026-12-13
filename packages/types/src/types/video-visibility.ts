@@ -15,6 +15,6 @@ export const videoVisibility = [
   "private",
 ] as const;
 
-export type VideoVisibility = (typeof videoVisibility)[number];
+export type VideoVisibility = "draft" | "public" | "unlisted" | "private";
 
 // export type VideoVisibility = "draft" | "public" | "unlisted" | "private";

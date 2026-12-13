@@ -11,21 +11,26 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "typecheck": "turbo run typecheck",
-    "cf-typegen": "turbo run cf-typegen"
+    "cf-typegen": "turbo run cf-typegen",
+    "prepare": "effect-tsgo patch --typescript --oxlint"
   },
   "dependencies": {
     "pg": "^8.23.0"
   },
   "devDependencies": {
-    "prettier": "^3.7.4",
-    "turbo": "^2.9.14",
-    "typescript": "catalog:tooling",
-    "alchemy": "catalog:alchemy",
     "@alchemy.run/cloudflare": "catalog:alchemy",
-    "effect": "catalog:effect",
     "@cloudflare/workers-types": "catalog:alchemy",
     "@effect/platform-bun": "catalog:effect",
-    "@effect/platform-node": "catalog:effect"
+    "@effect/platform-node": "catalog:effect",
+    "@effect/tsgo": "0.77.1",
+    "alchemy": "catalog:alchemy",
+    "effect": "catalog:effect",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "prettier": "^3.7.4",
+    "tsrs": "^7.1.0-rc.3",
+    "turbo": "^2.9.14",
+    "typescript": "7.0.2"
   },
   "packageManager": "bun@1.4.2",
   "catalog": {
@@ -73,7 +78,9 @@
     "ui": {
       "clsx": "^2.1.1",
       "@base-ui/react": "^1.8.0",
-      "class-variance-authority": "^0.7.1"
+      "class-variance-authority": "^0.7.1",
+      "@ui-sdk/core": "^0.1.0-beta.24",
+      "@ui-sdk/react": "^0.1.0-beta.24"
     }
   }
 }

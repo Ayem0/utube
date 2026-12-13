@@ -1,4 +1,4 @@
-import { buttonVariants } from '@repo/ui/components/button';
+import { buttonVariants } from '@repo/ui-sdk/components/button';
 import { Link, useLocation } from '@tanstack/react-router';
 
 type LoginButtonProps = {

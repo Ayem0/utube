@@ -2,7 +2,7 @@ import { NotFoundComponent } from '@/components/not-found/not-found';
 import { WSProvider } from '@/lib/ws/ws-provider';
 import appCss from '@/styles/styles.css?url';
 import type { User } from '@repo/auth/user';
-import uiCss from '@repo/ui/styles/globals.css?url';
+import uiCss from '@repo/ui-sdk/globals.css?url';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import type { QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';

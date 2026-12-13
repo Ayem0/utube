@@ -1,5 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
-import type { VideoMetadataValidatedSchema } from "@repo/contracts/schemas/video-metadata";
+import type { VideoMetadataValidated } from "@repo/contracts/schemas/video-metadata";
 import {
   VideoTranscodeContainerTrackPayloadSchema,
   VideoTranscodeContainerTrackResultSchema,
@@ -31,7 +31,7 @@ type State = {
   attemptId: string;
   executionId: string;
   assetKey: string;
-  metadata: VideoMetadataValidatedSchema;
+  metadata: VideoMetadataValidated;
   deadlineAt: number;
   revision: number;
 } & (
@@ -417,7 +417,7 @@ const VideoTranscodeDOLive = VideoTranscodeDO.make(
           deadlineAt,
         }: {
           assetKey: string;
-          metadata: VideoMetadataValidatedSchema;
+          metadata: VideoMetadataValidated;
           attemptId: string;
           executionId: string;
           assetId: string;

@@ -49,20 +49,20 @@ export function HomeCard({ video }: { video: FakeVideo }) {
         router.navigate({ to: '/watch/$id', params: { id: video.id } })
       }
     >
-      <Link to="/watch/$id" params={{ id: video.id }}>
-        <div className="relative p-2">
-          <Image
-            ref={imgRef}
-            src={video.img}
-            layout="fullWidth"
-            className="rounded-lg"
-            crossOrigin="anonymous"
-          />
-          <div className="absolute bottom-3 right-3 bg-black/50 rounded-sm px-1">
-            <span>{formatDuration(video.duration)}</span>
-          </div>
-        </div>
-      </Link>
+      <div className="relative p-2">
+        <Link to="/watch/$id" params={{ id: video.id }} tabIndex={-1}>
+            <Image
+              ref={imgRef}
+              src={video.img}
+              layout="fullWidth"
+              className="rounded-lg"
+              crossOrigin="anonymous"
+            />
+            <div className="absolute bottom-3 right-3 bg-black/50 rounded-sm px-1">
+              <span>{formatDuration(video.duration)}</span>
+            </div>
+        </Link>
+      </div>
 
       <div className="flex flex-row w-full">
         <div className="flex flex-row px-2 pb-2 w-full">

@@ -1,4 +1,5 @@
 {
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
   "compilerOptions": {
     // apps/api's exact lib list: this program reaches its graph through
     // alerting's ticks. workers-types alone lacks DOM-only members that code
@@ -25,7 +26,12 @@
       "@repo/infra/ressources": ["./packages/infra/src/ressources/index.ts"],
       "@repo/infra/workers": ["./packages/infra/src/workers/index.ts"],
       
-    }
+    },
+    "plugins": [
+      {
+        "name": "@effect/language-service"
+      }
+    ]
   },
   "include": ["alchemy.run.ts"]
 }

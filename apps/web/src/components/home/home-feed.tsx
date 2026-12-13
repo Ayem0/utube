@@ -1,3 +1,4 @@
+import { ResponsiveGrid, ResponsiveGridCell } from '@repo/ui-sdk/components/responsive-grid';
 import { HomeCard } from './home-card';
 
 export interface FakeVideo {
@@ -18,10 +19,12 @@ export interface FakeVideo {
 
 export function HomeFeed({ videos }: { videos: Array<FakeVideo> }) {
   return (
-    <div className="w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+    <ResponsiveGrid className="w-full grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-1">
       {videos.map((video) => (
-        <HomeCard video={video} key={video.id} />
+        <ResponsiveGridCell value={video.id} key={video.id} className="rounded-lg" >
+          <HomeCard video={video} />
+        </ResponsiveGridCell>
       ))}
-    </div>
+    </ResponsiveGrid>
   );
 }

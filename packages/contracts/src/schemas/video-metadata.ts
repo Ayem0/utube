@@ -181,6 +181,6 @@ export const VideoMetadataValidatedSchema = Schema.toType(
 export type VideoMetadataVideoStream = Schema.Schema.Type<
   typeof VideoMetadataVideoStreamSchema
 >;
-export type VideoMetadataValidatedSchema = Schema.Schema.Type<
+export type VideoMetadataValidated = Schema.Schema.Type<
   typeof VideoMetadataValidatedSchema
 >;

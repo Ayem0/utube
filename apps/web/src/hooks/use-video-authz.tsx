@@ -23,6 +23,7 @@ export function useVideoAuthz(props: VideoAuthProps) {
       clearTimeout(timeoutId);
     }
     const delay = Math.max(0, refreshAt.current * 1000 - Date.now() - 60_000);
+    console.log('REFRESH DELAY ', delay);
     timeoutId = window.setTimeout(async () => {
       try {
         const res = await props.refreshQuery();

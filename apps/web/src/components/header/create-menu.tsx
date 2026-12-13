@@ -17,7 +17,7 @@ export function CreateMenu() {
         render={
           <Button
             variant="secondary"
-            className="h-9 rounded-full hover:bg-secondary-foreground/20"
+            className="h-10 rounded-full hover:bg-secondary-foreground/20"
           >
             <Plus className="size-6" />
             Create

@@ -106,7 +106,7 @@ export const jwks = pgTable("jwks", {
 
 // #region Custom enums
 /**
- * Utility function to ensure all enum values are covered
+ * Utility function to ensure all union values are covered
  */
 export const exhaustive =
   <T>() =>
@@ -246,6 +246,11 @@ export const videoProcessingAttempt = pgTable(
     ).on(table.assetId, table.attemptNumber, table.executionId),
   ],
 );
+
+export const videoMetadata = pgTable("video_metadata", {
+  id: uuid("id").primaryKey(),
+  metadata: jsonb("metadata").notNull().$type<Videometadatav>(),
+})
 
 export const videoPlayback = pgTable(
   "video_playback",

@@ -2,7 +2,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from '@repo/ui/components/input-group';
+} from '@repo/ui-sdk/components/input-group';
 import { Search } from 'lucide-react';
 
 type DataTableHeaderProps = {

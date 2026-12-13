@@ -47,7 +47,9 @@ export function StudioContentLayout({
             Playlists
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="videos">{children}</TabsContent>
+        <TabsContent value="videos" tabIndex={undefined}>
+          {children}
+        </TabsContent>
         <TabsContent value="playlists">{children}</TabsContent>
       </Tabs>
     </div>

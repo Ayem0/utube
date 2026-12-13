@@ -2,7 +2,7 @@ import { VideoProcessingResultSchema } from "@repo/types/effect/schemas";
 import { SchemaFalse, SchemaTrue } from "@repo/types/effect/schemas/schema";
 import { VideoRenditionsSchema } from "@repo/types/effect/schemas/video-renditions";
 import { Schema } from "effect";
-import { VideoMetadataValidatedSchema } from "./video-metadata";
+import { VideoMetadataValidated } from "./video-metadata";
 
 export const VideoTranscodeResultFailure = Schema.Struct({
   success: SchemaFalse,
@@ -38,7 +38,7 @@ export const VideoTranscodeContainerTranscodePayloadSchema = Schema.Struct({
   attemptId: Schema.String,
   executionId: Schema.String,
   url: Schema.String,
-  metadata: VideoMetadataValidatedSchema,
+  metadata: VideoMetadataValidated,
 });
 
 export const VideoTranscodeContainerCancelPayloadSchema = Schema.Struct({
