@@ -1,28 +1,28 @@
-import * as Cloudflare from "@alchemy.run/cloudflare";
-import { VideoTranscodeDO, VideoValidationDO } from "@repo/infra/dos";
-import { Hyperdrive } from "@repo/infra/ressources";
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import type { VideoProcessingResult } from '@repo/contracts/schemas/video-processing';
+import { VideoValidateResultSchema } from '@repo/contracts/schemas/video-validate';
+import { VideoProcessingDO, VideoValidationDO } from '@repo/infra/dos';
+import { Hyperdrive } from '@repo/infra/ressources';
+import { WSDO, WSWorker } from '@repo/infra/workers';
 import {
   VideoProcessingResultDeferred,
   VideoProcessingWorkflow,
   VideoProcessingWorkflowError,
   WithWorkflowError,
-} from "@repo/infra/workflows";
-import { AssetRepository } from "@repo/services/asset/asset-repository";
-import { DB, DBConfig } from "@repo/services/db/db";
-import { VideoPlaybackRepository } from "@repo/services/video/video-playback-repository";
-import { VideoProcessingAttemptRepository } from "@repo/services/video/video-processing-attempt-repository";
-import { VideoRepository } from "@repo/services/video/video-repository";
-
-import { VideoValidateResultSchema } from "@repo/contracts/schemas/video-validate";
-
-import { type VideoTranscodeResult } from "@repo/contracts/schemas/video-transcode";
-import * as Worfklows from "alchemy/Workflows";
-import { Duration, Effect, Layer, Option, Schedule, Schema } from "effect";
-import { Activity, DurableClock, type DurableDeferred } from "effect/workflow";
-import VideoTranscodeDOLive from "./dos/video-transcode-do";
-import VideoValidationDOLive from "./dos/video-validation-do";
+} from '@repo/infra/workflows';
+import { DBConfig } from '@repo/services/db/db';
+import * as Workflows from 'alchemy/Workflows';
+import { Duration, Effect, Layer, Option, Schedule, Schema } from 'effect';
+import { Activity, DurableClock, type DurableDeferred } from 'effect/workflow';
+import VideoProcessingDOLayer from './dos/video-processing-do';
+import VideoValidationDOLayer from './dos/video-validation-do';
+import { failValidation, finishAttempt, startAttempt, startValidation } from './processing-state';
 
 const MAX_ATTEMPTS = 3;
+const retryOptions = {
+  times: 2,
+  schedule: Schedule.exponential('10 seconds'),
+};
 
 export const waitForEvent = <T = unknown>(
   name: string,
@@ -33,19 +33,16 @@ export const waitForEvent = <T = unknown>(
 
     if (Option.isNone(step)) {
       return yield* Effect.die(
-        new Error("waitForEvent requires the Cloudflare NativeEngine runtime"),
+        new Error('waitForEvent requires the Cloudflare NativeEngine runtime'),
       );
     }
 
     return yield* step.value.waitForEvent<T>(name, options);
   });
 
-export const awaitWithTimeout = <
-  S extends Schema.Constraint,
-  E extends Schema.Constraint,
->(
+export const awaitWithTimeout = <S extends Schema.Constraint, E extends Schema.Constraint>(
   deferred: DurableDeferred.DurableDeferred<S, E>,
-  timeout: Cloudflare.Workflows.WorkflowWaitForEventOptions["timeout"],
+  timeout: Cloudflare.Workflows.WorkflowWaitForEventOptions['timeout'],
 ) => {
   const codec = Schema.toCodecJson(
     Schema.Exit(deferred.successSchema, deferred.errorSchema, Schema.Defect()),
@@ -56,131 +53,97 @@ export const awaitWithTimeout = <
     timeout,
   }).pipe(
     Effect.flatMap(({ payload }) =>
-      typeof payload === "string"
-        ? Schema.decodeUnknownEffect(Schema.fromJsonString(codec))(payload)
+      typeof payload === 'string'
+        ? Schema.decodeEffect(Schema.fromJsonString(codec))(payload)
         : Schema.decodeUnknownEffect(codec)(payload),
     ),
-    Effect.flatMap((exit) => exit),
+    Effect.flatten,
   );
 };
 
 const isTimeoutError = (defect: unknown) => {
   if (defect instanceof Error) {
     return (
-      defect.name === "WorkflowTimeoutError" ||
-      defect.message.startsWith("WorkflowTimeoutError:") ||
+      defect.name === 'WorkflowTimeoutError' ||
+      defect.message.startsWith('WorkflowTimeoutError:') ||
       /^Execution timed out after \d+ms$/.test(defect.message)
     );
   }
   return false;
 };
-export const VideoProcessingWorkflowLive = Worfklows.layer(
+
+export const VideoProcessingWorkflowLayer = Workflows.layer(
   VideoProcessingWorkflow,
   Effect.gen(function* () {
-    const videoTranscodeDO = yield* VideoTranscodeDO;
+    const videoProcessingDO = yield* VideoProcessingDO;
     const videoValidationDO = yield* VideoValidationDO;
+    const wsDO = yield* WSDO.from(WSWorker);
     const hd = yield* Cloudflare.Hyperdrive.Connect(Hyperdrive);
     const DBConfigLive = Layer.effect(
       DBConfig,
       hd.connectionString.pipe(Effect.map((url) => ({ url }))),
     );
 
-    const LayerLive = Layer.provideMerge(
-      Layer.mergeAll(
-        AssetRepository.Layer,
-        VideoPlaybackRepository.Layer,
-        VideoProcessingAttemptRepository.Layer,
-        VideoRepository.Layer,
-      ),
-      Layer.provideMerge(DB.Layer, DBConfigLive),
-    );
-
     return Effect.fn(function* (
       { workflowKey, assetId }: { workflowKey: string; assetId: string },
       executionId: string,
     ) {
-      // Update asset to validating
-      const assetKey = yield* Activity.make({
-        name: `asset-validating-${workflowKey}`,
-        error: VideoProcessingWorkflowError,
-        success: Schema.String,
-        execute: Effect.gen(function* () {
-          const assetRepo = yield* AssetRepository;
-          const asset = yield* assetRepo.updateAssetStatus({
-            id: assetId,
-            status: "validating",
-          });
-          return asset.key;
-        }).pipe(
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("10 seconds"),
+      const notify = (params: { userId: string; channelId: string; videoId: string }) =>
+        Effect.suspend(() =>
+          wsDO.getByName(params.userId).send({
+            type: 'video.upload.updated',
+            channelId: params.channelId,
+            videoId: params.videoId,
           }),
-          Effect.provide(LayerLive),
-          WithWorkflowError("asset-validating"),
+        ).pipe(Effect.timeout('3 seconds'), Effect.ignoreCause({ log: 'Warn' }));
+
+      const context = yield* Activity.make({
+        name: `start-validation-${workflowKey}`,
+        error: VideoProcessingWorkflowError,
+        success: Schema.Struct({
+          assetKey: Schema.String,
+          userId: Schema.String,
+          channelId: Schema.String,
+          videoId: Schema.String,
+          active: Schema.Boolean,
+        }),
+        execute: startValidation(assetId).pipe(
+          Effect.retry(retryOptions),
+          Effect.tap(notify),
+          Effect.provide(DBConfigLive),
         ),
       });
+      if (!context.active) return;
+
+      const { assetKey } = context;
+      const notifyUpdate = notify(context);
 
       // Validate the video
       const validation = yield* Activity.make({
         name: `validate-video-${workflowKey}`,
         success: VideoValidateResultSchema,
         error: VideoProcessingWorkflowError,
-        execute: Effect.gen(function* () {
-          return yield* videoValidationDO.getByName(assetId).validate(assetKey);
-        }).pipe(
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("10 seconds"),
-          }),
-          Effect.provide(LayerLive),
-          WithWorkflowError("validate-video"),
+        execute: Effect.suspend(() => videoValidationDO.getByName(assetId).validate(assetKey)).pipe(
+          Effect.retry(retryOptions),
+          WithWorkflowError('validate-video'),
           Effect.tapError((err) => Effect.logError(err)),
         ),
       });
 
-      // Invalid file, mark asset failed and return
+      // Invalid file, mark asset failed, notify and return
       if (!validation.valid) {
         yield* Activity.make({
-          name: `asset-failed-${workflowKey}`,
+          name: `asset-validation-failed-${workflowKey}`,
           error: VideoProcessingWorkflowError,
-          execute: Effect.gen(function* () {
-            const assetRepo = yield* AssetRepository;
-            yield* assetRepo.updateAssetStatus({
-              id: assetId,
-              status: "failed",
-            });
-          }).pipe(
-            Effect.retry({
-              times: 2,
-              schedule: Schedule.exponential("10 seconds"),
-            }),
-            Effect.provide(LayerLive),
-            WithWorkflowError("asset-failed"),
+          execute: failValidation(assetId).pipe(
+            Effect.retry(retryOptions),
+            Effect.tap(notifyUpdate),
+            Effect.provide(DBConfigLive),
           ),
         });
 
         return;
       }
-
-      yield* Activity.make({
-        name: `asset-processing-${workflowKey}`,
-        error: VideoProcessingWorkflowError,
-        execute: Effect.gen(function* () {
-          const assetRepo = yield* AssetRepository;
-          yield* assetRepo.updateAssetStatus({
-            id: assetId,
-            status: "processing",
-          });
-        }).pipe(
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("10 seconds"),
-          }),
-          Effect.provide(LayerLive),
-          WithWorkflowError("asset-processing"),
-        ),
-      });
 
       // cloudflare container max inactivityTimeout is 6 hours
       const cfMax = 60 * 60 * 6;
@@ -190,52 +153,40 @@ export const VideoProcessingWorkflowLive = Worfklows.layer(
         Math.max(60 * 5, validation.metadata.format.duration * 2),
       );
 
-      for (
-        let attemptNumber = 1;
-        attemptNumber <= MAX_ATTEMPTS;
-        attemptNumber++
-      ) {
+      for (let attemptNumber = 1; attemptNumber <= MAX_ATTEMPTS; attemptNumber++) {
         const attemptKey = `${workflowKey}-${attemptNumber}`;
 
-        // Create or get the video processing attempt row
-        const attemptId = yield* Activity.make({
-          name: `create-video-processing-attempt-${attemptKey}`,
-          success: Schema.String,
+        const attempt = yield* Activity.make({
+          name: `start-attempt-${attemptKey}`,
+          success: Schema.Union([
+            Schema.Struct({ action: Schema.Literal('run'), attemptId: Schema.String }),
+            Schema.Struct({ action: Schema.Literal('skip') }),
+            Schema.Struct({ action: Schema.Literal('stop') }),
+          ]),
           error: VideoProcessingWorkflowError,
-          execute: Effect.gen(function* () {
-            const attemptRepo = yield* VideoProcessingAttemptRepository;
-            const attempt = yield* attemptRepo.getOrCreate({
-              assetId: assetId,
-              attemptNumber,
-              executionId,
-            });
-            return attempt.id;
-          }).pipe(
-            Effect.retry({
-              times: 2,
-              schedule: Schedule.exponential("10 seconds"),
-            }),
-            Effect.provide(LayerLive),
-            WithWorkflowError("create-video-processing-attempt"),
+          execute: startAttempt({ assetId, attemptNumber, executionId }).pipe(
+            Effect.retry(retryOptions),
+            Effect.tap(notifyUpdate),
+            Effect.provide(DBConfigLive),
           ),
         });
+        if (attempt.action === 'stop') return;
+        if (attempt.action === 'skip') continue;
 
-        const doInstance = videoTranscodeDO.getByName(attemptId);
-
-        // Start transcode
+        const { attemptId } = attempt;
         yield* Activity.make({
           name: `start-transcode-${attemptKey}`,
           error: VideoProcessingWorkflowError,
-          execute: Effect.gen(function* () {
-            yield* doInstance.transcode({
+          execute: Effect.suspend(() =>
+            videoProcessingDO.getByName(attemptId).process({
               assetId,
               assetKey,
               executionId,
               attemptId,
               metadata: validation.metadata,
               deadlineAt: waitTimeoutSeconds * 1000 + Date.now(),
-            });
-          }).pipe(WithWorkflowError("start-transcode")),
+            }),
+          ).pipe(Effect.retry(retryOptions), WithWorkflowError('start-processing')),
         });
 
         const result = yield* awaitWithTimeout(
@@ -246,96 +197,30 @@ export const VideoProcessingWorkflowLive = Worfklows.layer(
             isTimeoutError(defect)
               ? Effect.succeed({
                   success: false,
-                  reason: "TIMEOUT",
+                  reason: 'TIMEOUT',
                   retryable: true,
-                } satisfies VideoTranscodeResult)
+                } satisfies VideoProcessingResult)
               : Effect.die(defect),
           ),
-          WithWorkflowError("wait-for-transcode-result"),
+          WithWorkflowError('wait-for-processing-result'),
         );
 
-        yield* Effect.log("Transcode result:", result);
-
-        if (result.success) {
-          yield* Activity.make({
-            name: `transcode-success-${attemptKey}`,
-            error: VideoProcessingWorkflowError,
-            execute: Effect.gen(function* () {
-              const db = yield* DB;
-              const attemptRepo = yield* VideoProcessingAttemptRepository;
-              const playbackRepo = yield* VideoPlaybackRepository;
-              const videoRepo = yield* VideoRepository;
-              const assetRepo = yield* AssetRepository;
-              yield* db.withTransaction(
-                Effect.gen(function* () {
-                  yield* attemptRepo.update({
-                    id: attemptId,
-                    values: {
-                      status: "succeeded",
-                      completedAt: new Date(),
-                    },
-                  });
-
-                  yield* assetRepo.updateAssetStatus({
-                    id: assetId,
-                    status: "ready",
-                  });
-
-                  const playback = yield* playbackRepo.getOrCreate({
-                    attemptId,
-                    dashManifestKey: result.values.dashManifestKey,
-                    hlsMasterKey: result.values.hlsMasterKey,
-                    renditions: result.values.renditions,
-                    storyboardKey: result.values.storyboardKey,
-                  });
-
-                  yield* videoRepo.setPlaybackIdByAssetId({
-                    assetId,
-                    playbackId: playback.id,
-                  });
-                }),
-              );
-            }).pipe(
-              Effect.retry({
-                times: 2,
-                schedule: Schedule.exponential("10 seconds"),
-              }),
-              Effect.provide(LayerLive),
-              WithWorkflowError("transcode-success"),
-            ),
-          });
-
-          return;
-        }
-
-        // set attempt to failed
-        yield* Activity.make({
-          name: `transcode-failed-${attemptKey}`,
+        const shouldRetry = yield* Activity.make({
+          name: `finish-attempt-${attemptKey}`,
+          success: Schema.Boolean,
           error: VideoProcessingWorkflowError,
-          execute: Effect.gen(function* () {
-            const attemptRepo = yield* VideoProcessingAttemptRepository;
-            yield* attemptRepo.update({
-              id: attemptId,
-              values: {
-                status: "failed",
-                completedAt: new Date(),
-                retryable: result.retryable,
-                failureMessage: result.reason,
-              },
-            });
+          execute: finishAttempt({
+            assetId,
+            attemptId,
+            result,
+            lastAttempt: attemptNumber === MAX_ATTEMPTS,
           }).pipe(
-            Effect.retry({
-              times: 2,
-              schedule: Schedule.exponential("10 seconds"),
-            }),
-            Effect.provide(LayerLive),
-            WithWorkflowError("transcode-failed"),
+            Effect.retry(retryOptions),
+            Effect.tap(notifyUpdate),
+            Effect.provide(DBConfigLive),
           ),
         });
-
-        if (!result.retryable || attemptNumber === MAX_ATTEMPTS) {
-          break;
-        }
+        if (!shouldRetry) return;
 
         yield* DurableClock.sleep({
           name: `wait-before-retry-${attemptId}`,
@@ -343,26 +228,6 @@ export const VideoProcessingWorkflowLive = Worfklows.layer(
           inMemoryThreshold: 0,
         });
       }
-
-      // set asset status to failed
-      yield* Activity.make({
-        name: `asset-failed-${workflowKey}`,
-        error: VideoProcessingWorkflowError,
-        execute: Effect.gen(function* () {
-          const assetRepo = yield* AssetRepository;
-          yield* assetRepo.updateAssetStatus({
-            id: assetId,
-            status: "failed",
-          });
-        }).pipe(
-          Effect.retry({
-            times: 2,
-            schedule: Schedule.exponential("10 seconds"),
-          }),
-          Effect.provide(LayerLive),
-          WithWorkflowError("asset-failed"),
-        ),
-      });
     });
   }).pipe(Effect.provide(Cloudflare.Hyperdrive.ConnectBinding)),
-).pipe(Layer.provide([VideoValidationDOLive, VideoTranscodeDOLive]));
+).pipe(Layer.provide([VideoValidationDOLayer, VideoProcessingDOLayer]));

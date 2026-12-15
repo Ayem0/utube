@@ -1,4 +1,1 @@
-export type VideoVisibility =   "draft" |
-  "public" |
-  "unlisted" |
-  "private";
+export type VideoVisibility = "draft" | "public" | "unlisted" | "private";

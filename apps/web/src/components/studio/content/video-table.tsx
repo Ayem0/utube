@@ -26,7 +26,7 @@ export function VideoTable() {
   });
   const navigate = useNavigate({ from: '/studio/$channelId/content/videos' });
   const openDialog = () => {
-    navigate({
+    void navigate({
       search: (prev) => ({
         ...prev,
         videoId: undefined,
@@ -53,7 +53,7 @@ export function VideoTable() {
         typeof updater === 'function'
           ? updater({ pageIndex: search.page, pageSize: search.size })
           : updater;
-      navigate({
+      void navigate({
         to: '/studio/$channelId/content/videos',
         params: { channelId: channel.id },
         search: {

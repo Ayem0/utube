@@ -170,7 +170,7 @@ export type VideoMetadataAudioStream = Schema.Schema.Type<
   typeof VideoMetadataAudioStreamSchema
 >;
 
-export const VideoMetadataValidated = Schema.toType(
+export const VideoMetadataValidatedSchema = Schema.toType(
   Schema.Struct({
     videoStream: VideoMetadataVideoStreamSchema,
     audioStream: Schema.optional(VideoMetadataAudioStreamSchema),
@@ -181,6 +181,7 @@ export const VideoMetadataValidated = Schema.toType(
 export type VideoMetadataVideoStream = Schema.Schema.Type<
   typeof VideoMetadataVideoStreamSchema
 >;
+
 export type VideoMetadataValidated = Schema.Schema.Type<
-  typeof VideoMetadataValidated
+  typeof VideoMetadataValidatedSchema
 >;

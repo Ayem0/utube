@@ -1,4 +1,4 @@
-import type { AssetType } from "@repo/types/types/asset-type";
+import type { AssetType } from "@repo/domain/asset/asset-type";
 
 export function getExtensionFromAssetTypeAndMimeType(
   type: AssetType,
@@ -23,10 +23,6 @@ export function getExtensionFromAssetTypeAndMimeType(
 
     case "video_thumbnail": {
       return getImageExtensionFromMimeType(mimeType);
-    }
-
-    default: {
-      throw new Error(`Unable to get extension for asset type '${type}'.`);
     }
   }
 }
@@ -119,8 +115,5 @@ export function assetTypeToPrefix(type: AssetType): Prefix {
       return "videos";
     case "video_thumbnail":
       return "images";
-    default: {
-      throw new Error(`Unable to find prefix for asset type '${type}'.`);
-    }
   }
 }

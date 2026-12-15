@@ -1,4 +1,4 @@
-import type { WSEvent } from '@repo/types/types/ws-events';
+import type { WSEvent } from '@repo/domain/ws/ws-events';
 
 export class WS {
   private socket: WebSocket | null = null;

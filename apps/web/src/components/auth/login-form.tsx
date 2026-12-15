@@ -10,36 +10,43 @@ import { formOptions } from '@tanstack/react-form';
 import { Link, useSearch } from '@tanstack/react-router';
 import { AlertCircleIcon } from 'lucide-react';
 import { useState } from 'react';
-import * as z from 'zod';
 import { authClient } from '@/lib/auth/auth-client';
 import { useAppForm } from '@/hooks/use-form';
 
-const majRegex = /[A-Z]/;
-const minRegex = /[a-z]/;
-const numRegex = /\d/;
-const specialRegex = /[^A-Za-z0-9]/;
+import { Schema } from 'effect';
 
-const schema = z.object({
-  email: z.email(),
-  password: z
-    .string()
-    .min(10, 'Password must be at least 10 characters long')
-    .max(30, 'Password must be at most 30 characters long')
-    .refine((v) => majRegex.test(v), {
+const LoginFormSchema = Schema.Struct({
+  email: Schema.String.check(
+    Schema.isPattern(
+      /^(?!\.)(?!.*\.\.)([a-z0-9_'+\-.]*)[a-z0-9_+-]@([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/i,
+      { message: 'Invalid email address' },
+    ),
+  ),
+  password: Schema.String.check(
+    Schema.isMinLength(10, {
+      message: 'Password must be at least 10 characters long',
+    }),
+    Schema.isMaxLength(30, {
+      message: 'Password must be at most 30 characters long',
+    }),
+    Schema.isPattern(/[A-Z]/, {
       message: 'Password must contain at least one uppercase letter',
-    })
-    .refine((v) => minRegex.test(v), {
+    }),
+    Schema.isPattern(/[a-z]/, {
       message: 'Password must contain at least one lowercase letter',
-    })
-    .refine((v) => numRegex.test(v), {
+    }),
+    Schema.isPattern(/\d/, {
       message: 'Password must contain at least one number',
-    })
-    .refine((v) => specialRegex.test(v), {
+    }),
+    Schema.isPattern(/[^A-Za-z0-9]/, {
       message: 'Password must contain at least one special character',
     }),
+  ),
 });
 
-type LoginFormSchema = z.infer<typeof schema>;
+type LoginFormSchema = typeof LoginFormSchema.Type;
+
+const schema = Schema.toStandardSchemaV1(LoginFormSchema);
 
 const loginFormOptions = formOptions({
   defaultValues: {

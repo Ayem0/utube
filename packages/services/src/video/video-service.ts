@@ -1,51 +1,43 @@
-import type { Asset, Channel, Video, VideoPlayback } from "@repo/db/types";
-import type { AssetType } from "@repo/types/types/asset-type";
-import type {
-  PaginationRequest,
-  PaginationResult,
-} from "@repo/types/types/pagination";
-import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
-import { Context, Effect, Layer } from "effect";
-import type { SqlError } from "effect/sql/SqlError";
-import { AssetService } from "../asset/asset-service";
-import { CDN } from "../cdn/cdn";
-import { DBNotFoundError } from "../db/db-errors";
-import {
-  InvalidMediaTypeError,
-  type InvalidMediaSizeError,
-} from "../media/media-errors";
-import type { S3Error } from "../s3/s3-errors";
-import { newId } from "../utils/id";
-import type { VideoPlaybackError } from "./video-errors";
-import { VideoPlayback as VideoPlaybackService } from "./video-playback";
-import { VideoRepository, type StudioLightVideo } from "./video-repository";
+import type { Asset, Channel, Video, VideoPlayback } from '@repo/db/types';
+import type { AssetType } from '@repo/domain/asset/asset-type';
+import type { PaginationRequest, PaginationResult } from '@repo/domain/shared/pagination';
+import type { EffectDrizzleQueryError } from 'drizzle-orm/effect-core';
+import { Context, Effect, Layer } from 'effect';
+import type { SqlError } from 'effect/sql/SqlError';
+import { AssetService } from '../asset/asset-service';
+import { CDN } from '../cdn/cdn';
+import type { DBNotFoundError } from '../db/db-errors';
+import { InvalidMediaTypeError, type InvalidMediaSizeError } from '../media/media-errors';
+import type { S3Error } from '../s3/s3-errors';
+import { newId } from '../utils/id';
+import type { VideoPlaybackError } from './video-errors';
+import { VideoPlayback as VideoPlaybackService } from './video-playback';
+import { VideoRepository, type StudioFullVideo, type StudioLightVideo } from './video-repository';
 
 type WatchVideo = Pick<
   Video,
-  "id" | "description" | "title" | "publishedAt" | "duration" | "visibility"
+  'id' | 'description' | 'title' | 'publishedAt' | 'duration' | 'visibility'
 > & {
-  channel: Pick<Channel, "alias" | "name"> & {
-    variants: NonNullable<Asset["variants"]>["variants"] | null;
+  channel: Pick<Channel, 'alias' | 'name'> & {
+    variants: NonNullable<Asset['variants']>['variants'] | null;
   };
   hlsMasterUrl: string;
   dashManifestUrl: string;
   storyboardUrl: string;
-  renditions: VideoPlayback["renditions"];
+  renditions: VideoPlayback['renditions'];
 };
 
-type StudioVideo = Pick<
-  Video,
-  "id" | "description" | "title" | "visibility" | "duration"
-> & {
-  source: Pick<Asset, "status">;
+type StudioVideo = Pick<Video, 'id' | 'description' | 'title' | 'visibility' | 'duration'> & {
+  source: Pick<Asset, 'status'>;
+  latestProcessingAttempt: StudioFullVideo['latestProcessingAttempt'];
   thumbnail: {
     current: {
-      status: Asset["status"];
-      variants: NonNullable<Asset["variants"]>["variants"] | null;
+      status: Asset['status'];
+      variants: NonNullable<Asset['variants']>['variants'] | null;
     } | null;
     pending: {
-      status: Asset["status"];
-      variants: NonNullable<Asset["variants"]>["variants"] | null;
+      status: Asset['status'];
+      variants: NonNullable<Asset['variants']>['variants'] | null;
     } | null;
   };
   playback: {
@@ -105,16 +97,13 @@ export interface VideoServiceApi {
     userId: string;
     channelId: string;
     videoId: string;
-  }) => Effect.Effect<
-    StudioVideo,
-    EffectDrizzleQueryError | DBNotFoundError | VideoPlaybackError
-  >;
+  }) => Effect.Effect<StudioVideo, EffectDrizzleQueryError | DBNotFoundError | VideoPlaybackError>;
 
   updateDraft: (params: {
     userId: string;
     channelId: string;
     videoId: string;
-    data: Pick<Video, "title" | "description" | "visibility">;
+    data: Pick<Video, 'title' | 'description' | 'visibility'>;
   }) => Effect.Effect<
     { id: string },
     DBNotFoundError | InvalidMediaTypeError | EffectDrizzleQueryError
@@ -138,10 +127,7 @@ export interface VideoServiceApi {
   >;
 }
 
-export class VideoService extends Context.Service<
-  VideoService,
-  VideoServiceApi
->()("VideoService", {
+export class VideoService extends Context.Service<VideoService, VideoServiceApi>()('VideoService', {
   make: Effect.gen(function* () {
     const videoRepo = yield* VideoRepository;
     const cdn = yield* CDN;
@@ -150,20 +136,20 @@ export class VideoService extends Context.Service<
     const assetService = yield* AssetService;
 
     const mapAssetVariants = (
-      obj: Asset["variants"],
-    ): NonNullable<Asset["variants"]>["variants"] | null => {
+      obj: Asset['variants'],
+    ): NonNullable<Asset['variants']>['variants'] | null => {
       if (obj === null) return null;
 
       switch (obj.type) {
-        case "video_thumbnail":
+        case 'video_thumbnail':
           return {
-            "1280x720": `${cdnBaseUrl}/thumbnail/${obj.variants["1280x720"]}`,
-            "640x360": `${cdnBaseUrl}/thumbnail/${obj.variants["640x360"]}`,
+            '1280x720': `${cdnBaseUrl}/thumbnail/${obj.variants['1280x720']}`,
+            '640x360': `${cdnBaseUrl}/thumbnail/${obj.variants['640x360']}`,
           };
-        case "channel_avatar":
+        case 'channel_avatar':
           return {
-            "160x160": `${cdnBaseUrl}/avatar/${obj.variants["160x160"]}`,
-            "64x64": `${cdnBaseUrl}/avatar/${obj.variants["64x64"]}`,
+            '160x160': `${cdnBaseUrl}/avatar/${obj.variants['160x160']}`,
+            '64x64': `${cdnBaseUrl}/avatar/${obj.variants['64x64']}`,
           };
       }
     };
@@ -178,31 +164,32 @@ export class VideoService extends Context.Service<
       }) {
         const attach = Effect.fnUntraced(function* (assetId: string) {
           switch (type) {
-            case "video_thumbnail":
+            case 'video_thumbnail':
               return yield* videoRepo.setPendingThumbnailAssetId({
                 channelId,
                 userId,
                 assetId,
                 videoId,
               });
-            default:
+            case 'audio':
+            case 'channel_avatar':
+            case 'subtitle':
+            case 'video':
               return yield* new InvalidMediaTypeError({
-                message: "Invalid asset type",
+                message: 'Invalid asset type',
               });
           }
         });
-        const { presignedUrl, result } = yield* assetService.createWithRelation(
-          {
-            input: {
-              mimeType,
-              ownerUserId: userId,
-              declaredSizeBytes: sizeBytes,
-              type,
-              expiresInSeconds: 86400,
-            },
-            effect: attach,
+        const { presignedUrl } = yield* assetService.createWithRelation({
+          input: {
+            mimeType,
+            ownerUserId: userId,
+            declaredSizeBytes: sizeBytes,
+            type,
+            expiresInSeconds: 86400,
           },
-        );
+          effect: attach,
+        });
         return { url: presignedUrl };
       }),
       refreshPlaybackToken: Effect.fnUntraced(function* ({ userId, videoId }) {
@@ -212,34 +199,33 @@ export class VideoService extends Context.Service<
         });
         return yield* videoPlayback.createPlaybackToken(res);
       }),
-      createDraft: Effect.fn("VideoService.createDraft")(function* ({
+      createDraft: Effect.fn('VideoService.createDraft')(function* ({
         userId,
         channelId,
         filename,
         mimeType,
         sizeBytes,
       }) {
-        const title = filename.split(".")[0] ?? "Title";
+        const title = filename.split('.')[0] ?? 'Title';
         const videoId = newId();
 
-        const { assetId, presignedUrl } =
-          yield* assetService.createWithRelation({
-            input: {
-              mimeType,
-              declaredSizeBytes: sizeBytes,
-              type: "video",
-              ownerUserId: userId,
-              expiresInSeconds: 86400,
-            },
-            effect: (assetId) =>
-              videoRepo.create({
-                id: videoId,
-                channelId: channelId,
-                title: title,
-                sourceVideoAssetId: assetId,
-                userId,
-              }),
-          });
+        const { assetId, presignedUrl } = yield* assetService.createWithRelation({
+          input: {
+            mimeType,
+            declaredSizeBytes: sizeBytes,
+            type: 'video',
+            ownerUserId: userId,
+            expiresInSeconds: 86400,
+          },
+          effect: (assetId) =>
+            videoRepo.create({
+              id: videoId,
+              channelId: channelId,
+              title: title,
+              sourceVideoAssetId: assetId,
+              userId,
+            }),
+        });
 
         return { assetId, presignedUrl, title, videoId };
       }),
@@ -249,7 +235,7 @@ export class VideoService extends Context.Service<
           filters: {},
           sort: {},
           desc: true,
-          search: "",
+          search: '',
           userId,
           channelId,
           index,
@@ -283,7 +269,7 @@ export class VideoService extends Context.Service<
         };
       }),
 
-      getStudioById: Effect.fn("VideoService.getStudioById")(function* ({
+      getStudioById: Effect.fn('VideoService.getStudioById')(function* ({
         userId,
         channelId,
         videoId,
@@ -304,6 +290,7 @@ export class VideoService extends Context.Service<
             title: row.title,
             description: row.description,
             visibility: row.visibility,
+            latestProcessingAttempt: row.latestProcessingAttempt,
             source: {
               status: row.sourceVideoAsset.status,
             },
@@ -338,6 +325,7 @@ export class VideoService extends Context.Service<
           title: row.title,
           description: row.description,
           visibility: row.visibility,
+          latestProcessingAttempt: row.latestProcessingAttempt,
           source: {
             status: row.sourceVideoAsset.status,
           },

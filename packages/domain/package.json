@@ -10,10 +10,10 @@
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
-    "@repo/typescript-config": "workspace:*"
+    "@repo/typescript-config": "workspace:*",
+    "@repo/utils": "workspace:*"
   },
   "dependencies": {
-    "effect": "catalog:effect",
-    "@repo/utils": "workspace:*"
+    "effect": "catalog:effect"
   }
 }

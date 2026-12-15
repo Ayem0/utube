@@ -1,11 +1,11 @@
-import * as Cloudflare from "@alchemy.run/cloudflare";
-import type { VideoValidateResult } from "@repo/types/effect/schemas";
-import type { RuntimeContext } from "alchemy";
-import type { Effect } from "effect";
-import type { TimeoutError } from "effect/Cause";
-import type { HttpBodyError } from "effect/http/HttpBody";
-import type { HttpClientError } from "effect/http/HttpClientError";
-import type { SchemaError } from "effect/Schema";
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import type { VideoValidateResult } from '@repo/contracts/schemas/video-validate';
+import type { RuntimeContext } from 'alchemy';
+import type { Effect } from 'effect';
+import type { TimeoutError } from 'effect/Cause';
+import type { HttpBodyError } from 'effect/http/HttpBody';
+import type { HttpClientError } from 'effect/http/HttpClientError';
+import type { SchemaError } from 'effect/Schema';
 
 export class VideoValidationDO extends Cloudflare.DurableObject<
   VideoValidationDO,
@@ -27,4 +27,4 @@ export class VideoValidationDO extends Cloudflare.DurableObject<
       RuntimeContext
     >;
   }
->()("VideoValidationDO") {}
+>()('VideoValidationDO') {}

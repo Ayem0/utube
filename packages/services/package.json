@@ -17,8 +17,8 @@
   "dependencies": {
     "@effect/sql-pg": "catalog:effect",
     "@repo/db": "workspace:*",
-    "@repo/types": "workspace:*",
-    "@repo/contracts": "workspace:*",
+    "@repo/domain": "workspace:*",
+    "@repo/utils": "workspace:*",
     "drizzle-orm": "catalog:drizzle",
     "effect": "catalog:effect",
     "jose": "^6.2.12",

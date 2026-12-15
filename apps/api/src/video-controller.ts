@@ -1,14 +1,14 @@
-import { VideoService } from "@repo/services/video/video-service";
-import { Effect } from "effect";
-import Elysia from "elysia";
-import { authMacro } from "./auth";
-import { runtimePlugin } from "./runtime";
+import { VideoService } from '@repo/services/video/video-service';
+import { Effect } from 'effect';
+import Elysia from 'elysia';
+import { authMacro } from './auth';
+import { runtimePlugin } from './runtime';
 
 const videoController = new Elysia()
   .use(authMacro)
   .use(runtimePlugin)
   .get(
-    "/video/:id",
+    '/video/:id',
     async ({ params, status, user, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
@@ -23,11 +23,12 @@ const videoController = new Elysia()
               return status(200, value);
             },
             onFailure: (err) => {
-              console.log("ERROR: ", err);
+              console.log('ERROR: ', err);
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                default:
+                case 'EffectDrizzleQueryError':
+                case 'VideoPlaybackError':
                   return status(500);
               }
             },
@@ -40,7 +41,7 @@ const videoController = new Elysia()
     },
   )
   .get(
-    "/video/:id/refresh",
+    '/video/:id/refresh',
     async ({ params, status, user, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
@@ -55,13 +56,13 @@ const videoController = new Elysia()
               return status(200, value);
             },
             onFailure: (err) => {
-              console.log("ERROR: ", err);
+              console.log('ERROR: ', err);
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                case "VideoPlaybackError":
+                case 'VideoPlaybackError':
                   return status(403);
-                default:
+                case 'EffectDrizzleQueryError':
                   return status(500);
               }
             },

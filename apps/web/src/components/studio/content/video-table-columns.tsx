@@ -1,6 +1,6 @@
 import type { DataTableFeatures } from '@/components/data-table/data-table-features';
 import type { StudioLightVideo } from '@/lib/queries/get-studio-videos';
-import type { VideoVisibility } from '@repo/types/types/video-visibility';
+import type { VideoVisibility } from '@repo/domain/video/video-visibility';
 import { Badge } from '@repo/ui/components/badge';
 import { Button } from '@repo/ui/components/button';
 import { Checkbox } from '@repo/ui/components/checkbox';
@@ -86,7 +86,7 @@ export const videoTableColumns = columHelper.columns([
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                navigate({
+                void navigate({
                   search: (prev) => ({ ...prev, videoId: row.original.id }),
                   replace: true,
                 });

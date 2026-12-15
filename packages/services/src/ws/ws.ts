@@ -1,10 +1,5 @@
-import type { WSEvent } from "@repo/types/types/ws-events";
-import { Context, Data, Effect } from "effect";
-
-export class WSMessageError extends Data.TaggedError("WSMessageError")<{
-  readonly message: string;
-  readonly cause: unknown;
-}> {}
+import type { WSEvent } from "@repo/domain/ws/ws-events";
+import { Context, Effect } from "effect";
 
 export interface WSService {
   send: (userId: string, message: WSEvent) => Effect.Effect<void, never>;

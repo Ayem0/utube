@@ -1,8 +1,10 @@
-import * as Cloudflare from "@alchemy.run/cloudflare";
-import { WSDO } from "@repo/infra/workers";
-import { Effect } from "effect";
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import type { WSEvent } from '@repo/domain/ws/ws-events';
+import { WSEventJsonSchema } from '@repo/domain/ws/ws-events';
+import { WSDO } from '@repo/infra/workers';
+import { Effect, Schema } from 'effect';
 
-const WSDOLive = WSDO.make(
+const WSDOLayer = WSDO.make(
   Effect.gen(function* () {
     const state = yield* Cloudflare.DurableObjectState;
 
@@ -16,11 +18,13 @@ const WSDOLive = WSDO.make(
          * RPC method to send message from server to clients
          * @param message Already JSON stringified @type {WSEvent}
          */
-        sendMessage: (message: string) =>
+        send: (msg: WSEvent) =>
           Effect.gen(function* () {
             const wss = yield* state.getWebSockets();
 
-            yield* Effect.forEach(wss, (ws) => ws.send(message), {
+            const serialized = yield* Schema.encodeEffect(WSEventJsonSchema)(msg);
+
+            yield* Effect.forEach(wss, (ws) => ws.send(serialized), {
               discard: true,
             });
           }),
@@ -32,20 +36,17 @@ const WSDOLive = WSDO.make(
           console.log(code, reason);
           yield* ws.close(code, reason);
         }),
-        webSocketError: Effect.fn(function* (
-          ws: Cloudflare.WebSocket,
-          error: unknown,
-        ) {
+        webSocketError: Effect.fn(function* (ws: Cloudflare.WebSocket, error: unknown) {
           // Cloudflare closes an errored socket after this handler runs; only
           // the session bookkeeping is ours to clean up.
-          console.log("WS Error: ", error);
+          yield* Effect.logError('WS Error: ', error);
         }),
       };
     });
   }),
 );
 
-export default WSDOLive;
+export default WSDOLayer;
 
 // export default class WSDO extends Cloudflare.DurableObject<WSDO>()(
 //   "WSServer",

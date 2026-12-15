@@ -4,9 +4,9 @@ import { getApi } from '@/lib/api/api';
 import type { StudioFullVideo } from '@/lib/queries/get-studio-videos';
 import { getStudioVideoQueryOptions } from '@/lib/queries/get-studio-videos';
 import { useWs } from '@/lib/ws/ws-provider';
-import type { VideoPutSchema } from '@repo/types/schemas/video-upload';
-import { videoPutSchema } from '@repo/types/schemas/video-upload';
-import type { VideoVisibility } from '@repo/types/types/video-visibility';
+import type { UpdateVideoPayload } from '@repo/domain/video/video';
+import { UpdateVideoSchemaValidator } from '@repo/domain/video/video';
+import type { VideoVisibility } from '@repo/domain/video/video-visibility';
 import { Button } from '@repo/ui/components/button';
 import { FieldGroup } from '@repo/ui/components/field';
 import { Spinner } from '@repo/ui/components/spinner';
@@ -24,7 +24,7 @@ export function VideoEditor({ videoId }: { videoId: string }) {
   const { channel } = useRouteContext({
     from: '/_studio/studio/$channelId/_content/content/videos',
   });
-  const { data, isLoading, refetch, isRefetching } = useQuery(
+  const { data, isLoading, refetch } = useQuery(
     getStudioVideoQueryOptions({ channelId: channel.id, videoId }),
   );
   const [currenntTab, setCurrentTab] = useState(0);
@@ -38,8 +38,7 @@ export function VideoEditor({ videoId }: { videoId: string }) {
 
   useWs('video.upload.updated', (msg) => {
     if (channel.id !== msg.channelId || msg.videoId !== videoId) return;
-    if (isRefetching) return;
-    refetch();
+    void refetch();
   });
 
   return (
@@ -57,7 +56,11 @@ export function VideoEditor({ videoId }: { videoId: string }) {
             <Spinner />
           </div>
         ) : data ? (
-          <StepperContent value={0} tabIndex={undefined} className="flex w-full">
+          <StepperContent
+            value={0}
+            tabIndex={undefined}
+            className="flex w-full"
+          >
             <div className="grid grid-cols-2 w-full gap-6">
               <VideoMetadataForm
                 channelId={channel.id}
@@ -108,7 +111,10 @@ type VideoMetadataFormProps = Pick<
   videoId: string;
 };
 
-const visibilityOptions: Array<{ label: string; value: VideoVisibility }> = [
+const visibilityOptions: Array<{
+  label: string;
+  value: VideoVisibility;
+}> = [
   { label: 'Private', value: 'private' },
   { label: 'Unlisted', value: 'unlisted' },
   { label: 'Public', value: 'public' },
@@ -123,10 +129,10 @@ export function VideoMetadataForm({
 }: VideoMetadataFormProps) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: (values: VideoPutSchema) =>
+    mutationFn: (values: UpdateVideoPayload) =>
       getApi().studio.channels({ channelId }).videos({ videoId }).put(values),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
         queryKey: ['studio-video', channelId, videoId],
       });
     },
@@ -142,8 +148,8 @@ export function VideoMetadataForm({
       await mutation.mutateAsync(value);
     },
     validators: {
-      onChange: videoPutSchema,
-      onSubmit: videoPutSchema,
+      onChange: UpdateVideoSchemaValidator,
+      onSubmit: UpdateVideoSchemaValidator,
     },
   });
 

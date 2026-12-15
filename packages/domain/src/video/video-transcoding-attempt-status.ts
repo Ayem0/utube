@@ -1,1 +1,0 @@
-export type VideoTranscodingAttemptStatus = "running" | "succeeded" | "failed";

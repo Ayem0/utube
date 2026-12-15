@@ -1,6 +1,6 @@
-import * as Cloudflare from "@alchemy.run/cloudflare";
-import type { RuntimeContext } from "alchemy";
-import { Effect } from "effect";
+import * as Cloudflare from '@alchemy.run/cloudflare';
+import type { RuntimeContext } from 'alchemy';
+import type { Effect } from 'effect';
 
 export class ImageProcessingDO extends Cloudflare.DurableObject<
   ImageProcessingDO,
@@ -10,4 +10,4 @@ export class ImageProcessingDO extends Cloudflare.DurableObject<
       sizeBytes: number;
     }) => Effect.Effect<void, unknown, RuntimeContext>;
   }
->()("ImageProcessingDO") {}
+>()('ImageProcessingDO') {}

@@ -13,6 +13,7 @@
     "@repo/typescript-config": "workspace:*"
   },
   "dependencies": {
-    "effect": "catalog:effect"
+    "effect": "catalog:effect",
+    "@repo/domain": "workspace:*"
   }
 }

@@ -1,20 +1,13 @@
 import { useAppForm } from '@/hooks/use-form';
 import { getApi } from '@/lib/api/api';
 import { uploadToS3 } from '@/lib/s3/upload-to-s3';
+import { UploadVideoSchemaValidator } from '@repo/domain/video/video';
 import { Alert, AlertDescription } from '@repo/ui/components/alert';
 import { Button } from '@repo/ui/components/button';
 import { DialogHeader, DialogTitle } from '@repo/ui/components/dialog';
 import { useRouteContext, useRouter } from '@tanstack/react-router';
 import { AlertCircleIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
-import z from 'zod';
-
-const uploadVideoFormSchema = z.object({
-  file: z
-    .file()
-    .max(5_000_000_000)
-    .mime(['video/mp4', 'video/webm', 'video/ogg']),
-});
 
 export function VideoUploadForm() {
   const { channel } = useRouteContext({
@@ -26,8 +19,8 @@ export function VideoUploadForm() {
       file: undefined as File | undefined,
     },
     validators: {
-      onChange: uploadVideoFormSchema,
-      onSubmit: uploadVideoFormSchema,
+      onChange: UploadVideoSchemaValidator,
+      onSubmit: UploadVideoSchemaValidator,
     },
     listeners: {
       onChange: async ({ fieldApi, formApi }) => {
@@ -71,7 +64,7 @@ export function VideoUploadForm() {
         );
         return;
       }
-      router.navigate({
+      await router.navigate({
         to: '/studio/$channelId/content/videos',
         params: { channelId: channel.id },
         search: (prev) => ({ ...prev, videoId: res.data.videoId }),

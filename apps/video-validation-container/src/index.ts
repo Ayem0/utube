@@ -1,22 +1,23 @@
-import { BunHttpServer, BunRuntime } from "@effect/platform-bun";
+import { BunHttpServer, BunRuntime } from '@effect/platform-bun';
 import {
   VideoValidateContainerValidatePayloadSchema,
   VideoValidateResultSchema,
-} from "@repo/contracts/schemas/video-validate";
-import { VideoValidator } from "@repo/services/video/video-validator";
-import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/http";
+  type VideoValidateResult,
+} from '@repo/contracts/schemas/video-validate';
+import { VideoValidator } from '@repo/services/video/video-validator';
+import { Effect, Layer } from 'effect';
+import { HttpRouter } from 'effect/http';
 import {
   HttpApi,
   HttpApiBuilder,
   HttpApiEndpoint,
   HttpApiError,
   HttpApiGroup,
-} from "effect/http-api";
+} from 'effect/http-api';
 
-const Api = HttpApi.make("api").add(
-  HttpApiGroup.make("validate").add(
-    HttpApiEndpoint.post("validate", "/validate", {
+const Api = HttpApi.make('api').add(
+  HttpApiGroup.make('validate').add(
+    HttpApiEndpoint.post('validate', '/validate', {
       payload: VideoValidateContainerValidatePayloadSchema,
       success: VideoValidateResultSchema,
       error: HttpApiError.InternalServerError,
@@ -26,20 +27,21 @@ const Api = HttpApi.make("api").add(
 
 const ApiLayer = HttpApiBuilder.group(
   Api,
-  "validate",
+  'validate',
   Effect.fn(function* (handlers) {
     const validator = yield* VideoValidator;
     return handlers.handleAll({
-      validate: Effect.fn("api.validate")(
+      validate: Effect.fn('api.validate')(
         function* ({ payload }) {
-          return yield* validator.validateVideo(payload.url);
+          return yield* validator.validateVideo(payload.url).pipe(
+            Effect.map((metadata) => ({ valid: true, metadata }) satisfies VideoValidateResult),
+            Effect.catchTag('VideoValidationError', (cause) =>
+              Effect.succeed({ valid: false, reason: cause.message } satisfies VideoValidateResult),
+            ),
+          );
         },
-        Effect.catch((cause) =>
-          Effect.gen(function* () {
-            yield* Effect.logError("Error in validate :", cause);
-            return yield* new HttpApiError.InternalServerError();
-          }),
-        ),
+        Effect.tapError((cause) => Effect.logError('Error in validate :', cause)),
+        Effect.catch(() => new HttpApiError.InternalServerError()),
       ),
     });
   }),

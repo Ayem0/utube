@@ -1,15 +1,20 @@
 import { SignupForm } from '@/components/auth/signup-form';
 import { HomeLink } from '@/components/header/home-link';
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import z from 'zod';
+import { Effect, Schema } from 'effect';
 
-const searchSchema = z.object({
-  redirectUrl: z.string().default('/'),
-});
+const searchSchema = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    redirectUrl: Schema.String.pipe(
+      Schema.withDecodingDefaultType(Effect.succeed('/')),
+      Schema.catchDecoding(() => Effect.succeedSome('/')),
+    ),
+  }),
+);
 
 export const Route = createFileRoute('/_auth/signup')({
   component: RouteComponent,
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: searchSchema,
   beforeLoad: async ({ context, search }) => {
     if (context.user) throw redirect({ to: search.redirectUrl });
   },

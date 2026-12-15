@@ -1,11 +1,15 @@
 {
   "js/ts.experimental.useTsgo": true,
   "js/ts.tsdk.path": "./node_modules/tsrs/tsdk",
-  "js/ts.trace.server": "verbose",   // optional: protocol log in the "TypeScript 7" output channel
+  "js/ts.trace.server": "verbose", // optional: protocol log in the "TypeScript 7" output channel
   "oxc.enable.oxlint": true,
   "oxc.typeAware": true,
   "oxc.lint.run": "onType",
   "editor.codeActionsOnSave": {
     "source.fixAll.oxc": "explicit"
-  }
+  },
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "prettier.requireConfig": true,
+  "prettier.resolveGlobalModules": false
 }

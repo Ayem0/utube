@@ -7,8 +7,8 @@
   "dependencies": {
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
-    "@repo/types": "workspace:*",
     "@repo/infra": "workspace:*",
+    "@repo/domain": "workspace:*",
     "effect": "catalog:effect",
     "alchemy": "catalog:alchemy"
   },

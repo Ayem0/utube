@@ -20,7 +20,8 @@
   "dependencies": {
     "effect": "catalog:effect",
     "alchemy": "catalog:alchemy",
-    "@alchemy.run/cloudflare":"catalog:alchemy",
-    "@repo/types": "workspace:*"
+    "@alchemy.run/cloudflare": "catalog:alchemy",
+    "@repo/contracts": "workspace:*",
+    "@repo/domain": "workspace:*"
   }
 }

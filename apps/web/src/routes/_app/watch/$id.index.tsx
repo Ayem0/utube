@@ -1,11 +1,22 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router';
-import z from 'zod';
 import { WatchLayout } from '@/components/watch/watch-layout';
 import { getWatchVideoQueryOptions } from '@/lib/queries/get-watch-video';
+import { Effect, Schema } from 'effect';
 
-const searchSchema = z.object({
-  t: z.coerce.number().int().nonnegative().catch(0).default(0),
-});
+// const searchSchema = z.object({
+//   t: z.coerce.number().int().nonnegative().catch(0).default(0),
+// });
+
+const searchSchema = Schema.toStandardSchemaV1(
+  Schema.Struct({
+    t: Schema.Union([Schema.Finite, Schema.FiniteFromString])
+      .check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0))
+      .pipe(
+        Schema.catchDecoding(() => Effect.succeedSome(0)),
+        Schema.withDecodingDefaultType(Effect.succeed(0)),
+      ),
+  }),
+);
 
 export const Route = createFileRoute('/_app/watch/$id/')({
   staticData: {

@@ -15,7 +15,7 @@
   "dependencies": {
     "@repo/api-types": "workspace:*",
     "@repo/auth": "workspace:*",
-    "@repo/types": "workspace:*",
+    "@repo/domain": "workspace:*",
     "@repo/ui": "workspace:*",
     "@repo/ui-sdk": "workspace:*",
     "@repo/infra": "workspace:*",
@@ -41,7 +41,7 @@
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "vite-tsconfig-paths": "^6.1.1",
-    "zod": "catalog:"
+    "effect": "catalog:effect"
   },
   "devDependencies": {
     "tailwindcss": "catalog:tailwind",

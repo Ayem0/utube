@@ -1,36 +1,30 @@
-import { Context, Effect, Layer, Stream } from "effect";
-import { FileSystem } from "effect/FileSystem";
-import type { PlatformError } from "effect/PlatformError";
-import { ChildProcess } from "effect/process";
-import type { ChildProcessSpawner } from "effect/process/ChildProcessSpawner";
-import { VideoStoryboardError } from "./video-errors";
-import {
-  VideoStoryboardConfig,
-  VideoStoryboardConfigService,
-} from "./video-storyboard-config";
+import { Context, Effect, Layer, Stream } from 'effect';
+import { FileSystem } from 'effect/FileSystem';
+import type { PlatformError } from 'effect/PlatformError';
+import { ChildProcess } from 'effect/process';
+import type { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner';
+import { VideoStoryboardError } from './video-errors';
+import type { VideoStoryboardConfigService } from './video-storyboard-config';
+import { VideoStoryboardConfig } from './video-storyboard-config';
 
 interface VideoStoryboardGeneratorService {
   generate: (params: {
     url: string;
     outputDir: string;
     duration: number;
-  }) => Effect.Effect<
-    void,
-    VideoStoryboardError | PlatformError,
-    ChildProcessSpawner
-  >;
+  }) => Effect.Effect<void, VideoStoryboardError | PlatformError, ChildProcessSpawner>;
 }
 
 export class VideoStoryboardGenerator extends Context.Service<
   VideoStoryboardGenerator,
   VideoStoryboardGeneratorService
->()("VideoStoryboardGenerator", {
+>()('VideoStoryboardGenerator', {
   make: Effect.gen(function* () {
     const cfg = yield* VideoStoryboardConfig;
     const fs = yield* FileSystem;
 
     return {
-      generate: Effect.fn("VideoStoryboardGenerator.generate")(function* ({
+      generate: Effect.fn('VideoStoryboardGenerator.generate')(function* ({
         url,
         outputDir,
         duration,
@@ -39,17 +33,14 @@ export class VideoStoryboardGenerator extends Context.Service<
         yield* fs.makeDirectory(dir);
         const storyboardArgs = buildStoryboardArgs(url, dir, duration, cfg);
 
-        const spawn = yield* ChildProcess.make("ffmpeg", storyboardArgs, {
-          stderr: "pipe",
-          stdout: "pipe",
+        const spawn = yield* ChildProcess.make('ffmpeg', storyboardArgs, {
+          stderr: 'pipe',
+          stdout: 'pipe',
         });
 
         const [exitCode, stderr] = yield* Effect.all(
-          [
-            spawn.exitCode,
-            spawn.stderr.pipe(Stream.decodeText, Stream.mkString),
-          ],
-          { concurrency: "unbounded" },
+          [spawn.exitCode, spawn.stderr.pipe(Stream.decodeText, Stream.mkString)],
+          { concurrency: 'unbounded' },
         );
         if (exitCode !== 0)
           return yield* new VideoStoryboardError({
@@ -65,19 +56,12 @@ export class VideoStoryboardGenerator extends Context.Service<
     };
   }),
 }) {
-  static Layer = Layer.effect(this, this.make).pipe(
-    Layer.provide(VideoStoryboardConfig.Layer),
-  );
+  static Layer = Layer.effect(this, this.make).pipe(Layer.provide(VideoStoryboardConfig.Layer));
 }
 
-export const VideoStoryboardGeneratorLive = Layer.effect(
-  VideoStoryboardGenerator,
-);
+export const VideoStoryboardGeneratorLive = Layer.effect(VideoStoryboardGenerator);
 
-function getStoryboardInterval(
-  duration: number,
-  cfg: VideoStoryboardConfigService,
-) {
+function getStoryboardInterval(duration: number, cfg: VideoStoryboardConfigService) {
   if (duration < cfg.SHORT_VIDEO_MAX_SECONDS) {
     return cfg.SHORT_VIDEO_STORYBOARD_INTERVAL_SECONDS;
   } else if (duration < cfg.MEDIUM_VIDEO_MAX_SECONDS) {
@@ -100,7 +84,7 @@ function createStoryboardVTTString({
   const thumbsPerSheet = cfg.STORYBOARD_TILE_COLS * cfg.STORYBOARD_TILE_ROWS;
   const totalThumbs = Math.ceil(duration / storyboardInterval);
 
-  const lines: string[] = ["WEBVTT", ""];
+  const lines: string[] = ['WEBVTT', ''];
 
   for (let i = 0; i < totalThumbs; i++) {
     const start = i * storyboardInterval;
@@ -119,12 +103,12 @@ function createStoryboardVTTString({
 
     lines.push(
       `${toVttTimestamp(start)} --> ${toVttTimestamp(end)}`,
-      `storyboard_${String(sheetNumber).padStart(3, "0")}.jpg#xywh=${x},${y},${cfg.STORYBOARD_WIDTH},${cfg.STORYBOARD_HEIGHT}`,
-      "",
+      `storyboard_${String(sheetNumber).padStart(3, '0')}.jpg#xywh=${x},${y},${cfg.STORYBOARD_WIDTH},${cfg.STORYBOARD_HEIGHT}`,
+      '',
     );
   }
 
-  return lines.join("\n");
+  return lines.join('\n');
 }
 
 function toVttTimestamp(totalSeconds: number) {
@@ -133,7 +117,7 @@ function toVttTimestamp(totalSeconds: number) {
   const m = Math.floor(totalSeconds / 60) % 60;
   const h = Math.floor(totalSeconds / 3600);
 
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
 }
 
 function buildStoryboardArgs(
@@ -150,19 +134,19 @@ function buildStoryboardArgs(
     `tile=${cfg.STORYBOARD_TILE_COLS}x${cfg.STORYBOARD_TILE_ROWS}:nb_frames=${cfg.STORYBOARD_TILE_COLS * cfg.STORYBOARD_TILE_ROWS}`,
   ];
   return [
-    "-y",
-    "-i",
+    '-y',
+    '-i',
     inputPath,
-    "-vf",
-    vf.join(","),
-    "-fps_mode",
-    "passthrough",
-    "-f",
-    "image2",
-    "-c:v",
-    "mjpeg",
-    "-q:v",
-    "3",
+    '-vf',
+    vf.join(','),
+    '-fps_mode',
+    'passthrough',
+    '-f',
+    'image2',
+    '-c:v',
+    'mjpeg',
+    '-q:v',
+    '3',
     `${outputDir}/storyboard_%03d.jpg`,
   ];
 }

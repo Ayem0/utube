@@ -1,0 +1,16 @@
+{
+  "name": "@repo/video-storage-worker",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/services": "workspace:*",
+    "@repo/infra": "workspace:*",
+    "effect": "catalog:effect"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*"
+  }
+}

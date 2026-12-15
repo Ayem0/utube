@@ -1,21 +1,21 @@
-import * as Cloudflare from "@alchemy.run/cloudflare";
+import * as Cloudflare from '@alchemy.run/cloudflare';
 import {
   type R2ObjectCreateEvent,
   R2ObjectCreateEventSchema,
-} from "@repo/contracts/schemas/r2-object-create-event";
-import { Hyperdrive, VideoProcessingQueue } from "@repo/infra/ressources";
-import { Effect, Layer, Schema, SchemaIssue, Stream } from "effect";
-import { SchemaError } from "effect/Schema";
+} from '@repo/contracts/schemas/r2-object-create-event';
+import { Hyperdrive, VideoProcessingQueue } from '@repo/infra/ressources';
+import { Effect, Layer, Schema, SchemaIssue, Stream } from 'effect';
+import { SchemaError } from 'effect/Schema';
 
-import { VideoProcessingWorkflow } from "@repo/infra/workflows";
-import { AssetRepository } from "@repo/services/asset/asset-repository";
-import { DBConfig } from "@repo/services/db/db";
-import * as Worfklows from "alchemy/Workflows";
-import { VideoProcessingWorkflowLive } from "./workflow";
+import { VideoProcessingWorkflow } from '@repo/infra/workflows';
+import { AssetRepository } from '@repo/services/asset/asset-repository';
+import { DBConfig } from '@repo/services/db/db';
+import * as Worfklows from 'alchemy/Workflows';
+import { VideoProcessingWorkflowLayer } from './workflow';
 
 // TODO later add a dlq to log and debug failed messages
 export default class VideoProcessingWorker extends Cloudflare.Worker<VideoProcessingWorker>()(
-  "VideoProcessingWorker",
+  'VideoProcessingWorker',
   { main: import.meta.url },
   Effect.gen(function* () {
     const queue = yield* VideoProcessingQueue;
@@ -25,22 +25,20 @@ export default class VideoProcessingWorker extends Cloudflare.Worker<VideoProces
       DBConfig,
       hd.connectionString.pipe(Effect.map((url) => ({ url }))),
     );
-    const AssetRepositoryLive = AssetRepository.Layer.pipe(
-      Layer.provide(DbConfigLive),
-    );
+    const AssetRepositoryLive = AssetRepository.Layer.pipe(Layer.provide(DbConfigLive));
 
     yield* Cloudflare.Queues.consumeQueueMessages<R2ObjectCreateEvent>(
       queue,
       {
         batchSize: 5,
         maxRetries: 3,
-        retryDelay: "5 seconds",
+        retryDelay: '5 seconds',
       },
       (stream) =>
         Stream.runForEach(stream, (msg) =>
           Effect.gen(function* () {
             const assetRepo = yield* AssetRepository;
-            yield* Effect.log("Processing message");
+            yield* Effect.log('Processing message');
             const body = yield* parseBody(msg.body);
             yield* Effect.log(body.object.key);
 
@@ -50,7 +48,7 @@ export default class VideoProcessingWorker extends Cloudflare.Worker<VideoProces
               key: body.object.key,
             });
 
-            if (asset.status === "uploaded") {
+            if (asset.status === 'uploaded') {
               yield* workflow.start({
                 workflowKey: body.object.key,
                 assetId: asset.id,
@@ -61,7 +59,7 @@ export default class VideoProcessingWorker extends Cloudflare.Worker<VideoProces
           }).pipe(
             Effect.catch((cause) =>
               Effect.gen(function* () {
-                yield* Effect.logError("Failed to process message", cause);
+                yield* Effect.logError('Failed to process message', cause);
                 msg.retry();
               }),
             ),
@@ -71,31 +69,24 @@ export default class VideoProcessingWorker extends Cloudflare.Worker<VideoProces
 
     return {};
   }).pipe(
-    Effect.provide(Cloudflare.Queues.EventSourceLive),
-    Effect.provide(
-      VideoProcessingWorkflowLive.pipe(
-        Layer.provideMerge(Cloudflare.Workflows.NativeEngine),
-      ),
-    ),
-    Effect.provide(Cloudflare.Hyperdrive.ConnectBinding),
+    Effect.provide([
+      Cloudflare.Queues.EventSourceLive,
+      Layer.provideMerge(VideoProcessingWorkflowLayer, Cloudflare.Workflows.NativeEngine),
+      Cloudflare.Hyperdrive.ConnectBinding,
+    ]),
   ),
 ) {}
 
-const parseBody = (body: unknown | string) =>
+const parseBody = (body: unknown) =>
   Effect.try({
     // in dev alchemy spins up an http pooling queue consumer to proxy the message from a remote queue which serialize the body
     // in prod body is already a js object
     try: () => {
-      if (typeof body === "string") {
+      if (typeof body === 'string') {
         return JSON.parse(body);
       }
 
       return body;
     },
-    catch: (_) =>
-      new SchemaError(
-        new SchemaIssue.Forbidden({ message: "JSON parsing failed" }),
-      ),
-  }).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(R2ObjectCreateEventSchema)),
-  );
+    catch: () => new SchemaError(new SchemaIssue.Forbidden({ message: 'JSON parsing failed' })),
+  }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(R2ObjectCreateEventSchema)));

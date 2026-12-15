@@ -3,6 +3,7 @@ import type {
   VideoProcessingAttempt,
   VideoProcessingAttemptInsert,
 } from "@repo/db/types";
+import { attemptPredecessors } from "@repo/domain/video/video-processing-attempt-status";
 import { and, eq } from "drizzle-orm";
 import type { EffectDrizzleQueryError } from "drizzle-orm/effect-core";
 import { Context, Effect, Layer, UndefinedOr } from "effect";
@@ -11,6 +12,11 @@ import { DBNotFoundError } from "../db/db-errors";
 import { newId } from "../utils/id";
 
 export interface VideoProcessingAttemptRepositoryApi {
+  getById: (id: string) => Effect.Effect<
+    VideoProcessingAttempt,
+    DBNotFoundError | EffectDrizzleQueryError
+  >;
+
   getOrCreate: (
     params: Pick<
       VideoProcessingAttemptInsert,
@@ -21,13 +27,12 @@ export interface VideoProcessingAttemptRepositoryApi {
     DBNotFoundError | EffectDrizzleQueryError
   >;
 
-  // TODO make this idempotent
   update: (params: {
     id: string;
-    values: Pick<
-      VideoProcessingAttemptInsert,
-      "status" | "failureMessage" | "retryable" | "completedAt"
-    >;
+    values: { completedAt: Date } & (
+      | { status: "succeeded" }
+      | { status: "failed"; failureMessage: string; retryable: boolean }
+    );
   }) => Effect.Effect<
     VideoProcessingAttempt,
     DBNotFoundError | EffectDrizzleQueryError
@@ -40,8 +45,15 @@ export class VideoProcessingAttemptRepository extends Context.Service<
 >()("VideoProcessingAttemptRepository", {
   make: Effect.gen(function* () {
     const db = yield* DB;
+    const getById = Effect.fn(function* (id: string) {
+      const [existing] = yield* db.run((cl) =>
+        cl.select().from(videoProcessingAttempt).where(eq(videoProcessingAttempt.id, id)),
+      );
+      if (!existing) return yield* new DBNotFoundError({ message: "Video attempt not found" });
+      return existing;
+    });
     return {
-      // TODO make this function idempotent
+      getById,
       getOrCreate: Effect.fn(function* ({
         assetId,
         attemptNumber,
@@ -82,23 +94,17 @@ export class VideoProcessingAttemptRepository extends Context.Service<
       }),
 
       update: Effect.fn(function* ({ id, values }) {
-        return yield* db
-          .run((cl) =>
-            cl
-              .update(videoProcessingAttempt)
-              .set(values)
-              .where(eq(videoProcessingAttempt.id, id))
-              .returning(),
-          )
-          .pipe(
-            Effect.flatMap(([row]) =>
-              UndefinedOr.match(row, {
-                onUndefined: () =>
-                  new DBNotFoundError({ message: "Video attempt not found" }),
-                onDefined: (row) => Effect.succeed(row),
-              }),
-            ),
-          );
+        const [updated] = yield* db.run((cl) =>
+          cl
+            .update(videoProcessingAttempt)
+            .set(values)
+            .where(and(
+              eq(videoProcessingAttempt.id, id),
+              eq(videoProcessingAttempt.status, attemptPredecessors[values.status]),
+            ))
+            .returning(),
+        );
+        return updated ?? (yield* getById(id));
       }),
     };
   }),

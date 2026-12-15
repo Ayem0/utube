@@ -11,43 +11,53 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useRouter, useSearch } from '@tanstack/react-router';
 import { AlertCircleIcon } from 'lucide-react';
 import { useState } from 'react';
-import * as z from 'zod';
 import { getAuthQueryOptions } from '@/lib/auth/auth-query-options';
 import { authClient } from '@/lib/auth/auth-client';
 import { useAppForm } from '@/hooks/use-form';
+import { Schema } from 'effect';
 
-const majRegex = /[A-Z]/;
-const minRegex = /[a-z]/;
-const numRegex = /\d/;
-const specialRegex = /[^A-Za-z0-9]/;
+const SignupFormSchema = Schema.Struct({
+  email: Schema.String.check(
+    Schema.isPattern(
+      /^(?!\.)(?!.*\.\.)([a-z0-9_'+\-.]*)[a-z0-9_+-]@([a-z0-9][a-z0-9-]*\.)+[a-z]{2,}$/i,
+      { message: 'Invalid email address' },
+    ),
+  ),
+  password: Schema.String.check(
+    Schema.isMinLength(10, {
+      message: 'Password must be at least 10 characters long',
+    }),
+    Schema.isMaxLength(30, {
+      message: 'Password must be at most 30 characters long',
+    }),
+    Schema.isPattern(/[A-Z]/, {
+      message: 'Password must contain at least one uppercase letter',
+    }),
+    Schema.isPattern(/[a-z]/, {
+      message: 'Password must contain at least one lowercase letter',
+    }),
+    Schema.isPattern(/\d/, {
+      message: 'Password must contain at least one number',
+    }),
+    Schema.isPattern(/[^A-Za-z0-9]/, {
+      message: 'Password must contain at least one special character',
+    }),
+  ),
+  confirmPassword: Schema.String,
+}).check(
+  Schema.makeFilter(({ password, confirmPassword }) =>
+    password === confirmPassword
+      ? undefined
+      : {
+          path: ['confirmPassword'],
+          issue: 'Passwords do not match',
+        },
+  ),
+);
 
-const schema = z
-  .object({
-    email: z.email(),
-    password: z
-      .string()
-      .min(10, 'Password must be at least 10 characters long')
-      .max(30, 'Password must be at most 30 characters long')
-      .refine((v) => majRegex.test(v), {
-        message: 'Password must contain at least one uppercase letter',
-      })
-      .refine((v) => minRegex.test(v), {
-        message: 'Password must contain at least one lowercase letter',
-      })
-      .refine((v) => numRegex.test(v), {
-        message: 'Password must contain at least one number',
-      })
-      .refine((v) => specialRegex.test(v), {
-        message: 'Password must contain at least one special character',
-      }),
-    confirmPassword: z.string(),
-  })
-  .refine((v) => v.password === v.confirmPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmPassword'],
-  });
+type SignupFormSchema = typeof SignupFormSchema.Type;
 
-type SignupFormSchema = z.infer<typeof schema>;
+const schema = Schema.toStandardSchemaV1(SignupFormSchema);
 
 const signupFormOptions = formOptions({
   defaultValues: {

@@ -1,26 +1,24 @@
-import { ChannelRepository } from "@repo/services/channel/channel-repository";
-import { VideoService } from "@repo/services/video/video-service";
-import { paginationSchema } from "@repo/types/schemas/pagination";
-import { videoPutSchema } from "@repo/types/schemas/video-upload";
-import { assetType } from "@repo/types/types/asset-type";
-import { Effect } from "effect";
-import Elysia from "elysia";
-import { z } from "zod";
-import { authMacro } from "./auth";
-import { runtimePlugin } from "./runtime";
+import { ChannelRepository } from '@repo/services/channel/channel-repository';
+import { VideoService } from '@repo/services/video/video-service';
+import { PaginationRequestSchemaValidator } from '@repo/domain/shared/pagination';
+import { Effect } from 'effect';
+import Elysia from 'elysia';
+import { authMacro } from './auth';
+import { runtimePlugin } from './runtime';
+import { CreateVideoSchemaValidator, UpdateVideoSchemaValidator } from '@repo/domain/video/video';
 
 export const studioController = new Elysia()
   .use(authMacro)
   .use(runtimePlugin)
   .get(
-    "/studio/channels/:channelId/videos",
+    '/studio/channels/:channelId/videos',
     async ({ user, status, params, query, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
           const serv = yield* VideoService;
           return yield* serv.getStudioByChannelId({
             desc: true,
-            search: "",
+            search: '',
             sort: {},
             filters: [],
             userId: user.id,
@@ -35,9 +33,9 @@ export const studioController = new Elysia()
             },
             onFailure: (err) => {
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                default:
+                case 'EffectDrizzleQueryError':
                   return status(500);
               }
             },
@@ -45,13 +43,13 @@ export const studioController = new Elysia()
         ),
       ),
     {
-      query: paginationSchema,
+      query: PaginationRequestSchemaValidator,
       auth: true,
       runtime: true,
     },
   )
   .post(
-    "/studio/channels/:channelId/videos",
+    '/studio/channels/:channelId/videos',
     async ({ status, user, params, body, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
@@ -67,15 +65,19 @@ export const studioController = new Elysia()
           Effect.match({
             onSuccess: (value) => status(201, value),
             onFailure: (err) => {
-              if (err._tag === "EffectDrizzleQueryError") {
-                console.log("DrizzleQueryError :", JSON.stringify(err.cause));
+              if (err._tag === 'EffectDrizzleQueryError') {
+                console.log('DrizzleQueryError :', JSON.stringify(err.cause));
               }
-              console.log("ERROR IN THE MATCH: ", err);
+              console.log('ERROR IN THE MATCH: ', err);
               switch (err._tag) {
-                case "InvalidMediaTypeError":
+                case 'InvalidMediaSizeError':
+                case 'InvalidMediaTypeError':
                   return status(415);
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
+                case 'EffectDrizzleQueryError':
+                case 'S3Error':
+                case 'SqlError':
                 default:
                   return status(500);
               }
@@ -85,16 +87,12 @@ export const studioController = new Elysia()
       ),
     {
       auth: true,
-      body: z.object({
-        filename: z.string(),
-        mimeType: z.string(),
-        sizeBytes: z.number().positive(),
-      }),
+      body: CreateVideoSchemaValidator,
       runtime: true,
     },
   )
   .put(
-    "/studio/channels/:channelId/videos/:videoId",
+    '/studio/channels/:channelId/videos/:videoId',
     async ({ status, user, params, body, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
@@ -113,13 +111,13 @@ export const studioController = new Elysia()
           Effect.match({
             onSuccess: (value) => status(200, value),
             onFailure: (err) => {
-              console.log("ERROR UPDATING VIDEO", err, err.cause);
+              console.log('ERROR UPDATING VIDEO', err, err.cause);
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                case "InvalidMediaTypeError":
+                case 'InvalidMediaTypeError':
                   return status(415);
-                default:
+                case 'EffectDrizzleQueryError':
                   return status(500);
               }
             },
@@ -128,12 +126,12 @@ export const studioController = new Elysia()
       ),
     {
       auth: true,
-      body: videoPutSchema,
+      body: UpdateVideoSchemaValidator,
       runtime: true,
     },
   )
   .get(
-    "/studio/channels/:channelId",
+    '/studio/channels/:channelId',
     async ({ user, status, params, runEffect }) =>
       runEffect(
         Effect.match(
@@ -148,9 +146,9 @@ export const studioController = new Elysia()
             onSuccess: (res) => status(200, res),
             onFailure: (err) => {
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                default:
+                case 'EffectDrizzleQueryError':
                   return status(500);
               }
             },
@@ -163,7 +161,7 @@ export const studioController = new Elysia()
     },
   )
   .get(
-    "/studio/channels/:channelId/videos/:videoId",
+    '/studio/channels/:channelId/videos/:videoId',
     async ({ status, params, user, runEffect }) =>
       runEffect(
         Effect.gen(function* () {
@@ -178,9 +176,10 @@ export const studioController = new Elysia()
             onSuccess: (res) => status(200, res),
             onFailure: (err) => {
               switch (err._tag) {
-                case "DBNotFoundError":
+                case 'DBNotFoundError':
                   return status(404);
-                default:
+                case 'EffectDrizzleQueryError':
+                case 'VideoPlaybackError':
                   return status(500);
               }
             },
@@ -188,54 +187,54 @@ export const studioController = new Elysia()
         ),
       ),
     {
-      auth: true,
-      runtime: true,
-    },
-  )
-  .post(
-    "/studio/channels/:channelId/videos/:videoId/assets",
-    async ({ status, user, params, body, runEffect }) =>
-      runEffect(
-        Effect.gen(function* () {
-          const publisher = yield* VideoService;
-          return yield* publisher.addAsset({
-            channelId: params.channelId,
-            userId: user.id,
-            videoId: params.videoId,
-            mimeType: body.mimeType,
-            sizeBytes: body.sizeBytes,
-            type: body.type,
-          });
-        }).pipe(
-          Effect.match({
-            onSuccess: (value) => {
-              return status(201, value);
-            },
-            onFailure: (err) => {
-              switch (err._tag) {
-                case "InvalidMediaTypeError":
-                  return status(415);
-                case "InvalidMediaSizeError":
-                  return status(415);
-                case "DBNotFoundError":
-                  return status(404);
-                default:
-                  return status(500);
-              }
-            },
-          }),
-        ),
-      ),
-    {
-      body: z.object({
-        type: z.enum(assetType),
-        mimeType: z.string(),
-        sizeBytes: z.number().positive(),
-      }),
       auth: true,
       runtime: true,
     },
   );
+// .post(
+//   '/studio/channels/:channelId/videos/:videoId/assets',
+//   async ({ status, user, params, body, runEffect }) =>
+//     runEffect(
+//       Effect.gen(function* () {
+//         const publisher = yield* VideoService;
+//         return yield* publisher.addAsset({
+//           channelId: params.channelId,
+//           userId: user.id,
+//           videoId: params.videoId,
+//           mimeType: body.mimeType,
+//           sizeBytes: body.sizeBytes,
+//           type: body.type,
+//         });
+//       }).pipe(
+//         Effect.match({
+//           onSuccess: (value) => {
+//             return status(201, value);
+//           },
+//           onFailure: (err) => {
+//             switch (err._tag) {
+//               case 'InvalidMediaTypeError':
+//                 return status(415);
+//               case 'InvalidMediaSizeError':
+//                 return status(415);
+//               case 'DBNotFoundError':
+//                 return status(404);
+//               default:
+//                 return status(500);
+//             }
+//           },
+//         }),
+//       ),
+//     ),
+//   {
+//     body: z.object({
+//       type: z.enum(assetType),
+//       mimeType: z.string(),
+//       sizeBytes: z.number().positive(),
+//     }),
+//     auth: true,
+//     runtime: true,
+//   },
+// );
 // .post(
 //   "/studio/channels/:channelId/videos/:videoId/assets/:assetId",
 //   async ({ status, user, params, body }) => {
