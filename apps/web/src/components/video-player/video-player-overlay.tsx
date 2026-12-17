@@ -24,14 +24,14 @@ export function VideoPlayerOverlay() {
       onClick={() => togglePlay(true)}
       onDoubleClick={toggleFullscreen}
     >
-      <ContextMenu>
+      <ContextMenu modal={true}>
         <ContextMenuTrigger className="flex size-full" />
         <ContextMenuContent
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
           className="bg-background/50 backdrop-blur-3xl"
-          container={containerRef}
+          container={containerRef.current}
         >
           <ContextMenuCheckboxItem
             className="focus:bg-muted"

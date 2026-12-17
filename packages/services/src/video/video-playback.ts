@@ -1,6 +1,6 @@
-import { Context, Effect, Layer, Redacted } from "effect";
-import { Buffer } from "node:buffer";
-import { VideoPlaybackError } from "./video-errors";
+import { Context, Effect, Layer, Redacted } from 'effect';
+import { Buffer } from 'node:buffer';
+import { VideoPlaybackError } from './video-errors';
 
 export interface VideoPlaybackApi {
   createPlaybackToken: (params: {
@@ -24,14 +24,14 @@ const encoder = new TextEncoder();
 const MAX_TTL = 24 * 60 * 60; // 24 hours in seconds
 const importHmacKey = (secret: string) =>
   crypto.subtle.importKey(
-    "raw",
+    'raw',
     encoder.encode(secret),
     {
-      name: "HMAC",
-      hash: "SHA-256",
+      name: 'HMAC',
+      hash: 'SHA-256',
     },
     false,
-    ["sign", "verify"],
+    ['sign', 'verify'],
   );
 
 export class VideoPlaybackConfig extends Context.Service<
@@ -39,15 +39,15 @@ export class VideoPlaybackConfig extends Context.Service<
   {
     readonly secret: Redacted.Redacted<string>;
   }
->()("VideoPlaybackConfig") {}
+>()('VideoPlaybackConfig') {}
 
 export class VideoPlayback extends Context.Service<
   VideoPlayback,
   VideoPlaybackApi
->()("VideoPlayback", {
+>()('VideoPlayback', {
   make: Effect.gen(function* () {
     const cfg = yield* VideoPlaybackConfig;
-    const createPlaybackToken: VideoPlaybackApi["createPlaybackToken"] = ({
+    const createPlaybackToken: VideoPlaybackApi['createPlaybackToken'] = ({
       sourceVideoAssetId,
       attemptId,
       durationSeconds,
@@ -61,22 +61,17 @@ export class VideoPlayback extends Context.Service<
           const hmacExp = exp - MAX_TTL;
           const data = `${exp}/${sourceVideoAssetId}/${attemptId}/`;
           const signature = await crypto.subtle.sign(
-            "HMAC",
+            'HMAC',
             key,
             encoder.encode(data),
           );
-          const token = Buffer.from(signature).toString("base64");
-          console.log("DATA,", data, "SIGNATURE", token);
-
-          console.log("created token", `${hmacExp}.${token}`, exp);
-          console.log("SIGNATURE LENGTH:", token.length);
-
+          const token = Buffer.from(signature).toString('base64');
           return { token: `${hmacExp}.${token}`, exp };
         },
         catch: (err) =>
           new VideoPlaybackError({
             cause: err,
-            message: "Failed to create playback token",
+            message: 'Failed to create playback token',
           }),
       });
 
@@ -92,7 +87,7 @@ export class VideoPlayback extends Context.Service<
           const isValid = yield* Effect.tryPromise({
             try: async () => {
               const key = await importHmacKey(Redacted.value(cfg.secret));
-              const [expStr, msg] = oldToken.split(".");
+              const [expStr, msg] = oldToken.split('.');
               const now = Math.floor(Date.now() / 1000);
               const exp = Number(expStr);
 
@@ -107,9 +102,9 @@ export class VideoPlayback extends Context.Service<
               const data = `${encodedExp}/${sourceVideoAssetId}/${attemptId}/`;
 
               const signature = await crypto.subtle.verify(
-                "HMAC",
+                'HMAC',
                 key,
-                Buffer.from(msg, "base64"),
+                Buffer.from(msg, 'base64'),
                 encoder.encode(data),
               );
               if (!signature) {
@@ -121,14 +116,14 @@ export class VideoPlayback extends Context.Service<
             catch: (err) =>
               new VideoPlaybackError({
                 cause: err,
-                message: "Failed to refresh token",
+                message: 'Failed to refresh token',
               }),
           });
 
           if (!isValid)
             return yield* new VideoPlaybackError({
-              cause: new Error("Invalid token"),
-              message: "Token is expired",
+              cause: new Error('Invalid token'),
+              message: 'Token is expired',
             });
 
           return yield* createPlaybackToken({
@@ -141,14 +136,7 @@ export class VideoPlayback extends Context.Service<
         Effect.tryPromise({
           try: async () => {
             const key = await importHmacKey(Redacted.value(cfg.secret));
-            const [expStr, msg] = token.split(".");
-            console.log("RECEIVED TOKEN:", token);
-            console.log("MSG:", JSON.stringify(msg));
-            console.log("MSG LENGTH:", msg?.length);
-            console.log(
-              "DECODED LENGTH:",
-              msg ? Buffer.from(msg, "base64").length : undefined,
-            );
+            const [expStr, msg] = token.split('.');
 
             const now = Math.floor(Date.now() / 1000);
             const exp = Number(expStr);
@@ -156,7 +144,6 @@ export class VideoPlayback extends Context.Service<
             if (!Number.isSafeInteger(exp) || !msg) return false;
 
             if (now > exp + MAX_TTL) {
-              console.log("EXPIRED");
               return false; // expired
             }
 
@@ -164,20 +151,18 @@ export class VideoPlayback extends Context.Service<
 
             const end = pathname.substring(0, 75); // 75 = 0 indexed length (not including last) of "/${videoId}/${playbackId}/" uuids are 36 chars, 1 + 36 + 1 + 36 + 1 = 75
             const data = `${encodedExp}${end}`;
-            console.log("data", data);
             const signature = await crypto.subtle.verify(
-              "HMAC",
+              'HMAC',
               key,
-              Buffer.from(msg, "base64"),
+              Buffer.from(msg, 'base64'),
               encoder.encode(data),
             );
-            console.log("SIGNATURE VALIDATED", signature);
             return signature;
           },
           catch: (err) => {
-            console.log("ERROR: ", err);
+            console.log('ERROR: ', err);
           },
-        }).pipe(Effect.catch(() => Effect.succeed(false))),
+        }).pipe(Effect.orElseSucceed(() => false)),
     };
   }),
 }) {

@@ -1,4 +1,5 @@
-import type { WSEvent } from '@repo/domain/ws/ws-events';
+import { WSEventJsonSchema, type WSEvent } from '@repo/domain/ws/ws-events';
+import { Effect, Schema } from 'effect';
 
 export class WS {
   private socket: WebSocket | null = null;
@@ -53,7 +54,7 @@ export class WS {
   private onMessage = (e: MessageEvent<string>) => {
     console.log('RECEIVED WS MSG', e.data);
     try {
-      const event: WSEvent = JSON.parse(e.data);
+      const event = Schema.decodeSync(WSEventJsonSchema)(e.data);
 
       const listeners = this.listeners.get(event.type);
       if (!listeners) return;

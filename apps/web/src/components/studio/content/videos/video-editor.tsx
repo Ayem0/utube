@@ -10,12 +10,12 @@ import type { VideoVisibility } from '@repo/domain/video/video-visibility';
 import { Button } from '@repo/ui/components/button';
 import { FieldGroup } from '@repo/ui/components/field';
 import { Spinner } from '@repo/ui/components/spinner';
-import {
-  Stepper,
-  StepperContent,
-  StepperList,
-  StepperTrigger,
-} from '@repo/ui/components/stepper';
+// import {
+//   Stepper,
+//   StepperContent,
+//   StepperList,
+//   StepperTrigger,
+// } from '@repo/ui/components/stepper';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -28,13 +28,10 @@ export function VideoEditor({ videoId }: { videoId: string }) {
     getStudioVideoQueryOptions({ channelId: channel.id, videoId }),
   );
   const [currenntTab, setCurrentTab] = useState(0);
-  const steps = useMemo(
-    () => [
-      { label: 'Details', value: 0 },
-      { label: 'Video elements', value: 1 },
-    ],
-    [],
-  );
+  const steps = [
+    { label: 'Details', value: 0 },
+    { label: 'Video elements', value: 1 },
+  ];
 
   useWs('video.upload.updated', (msg) => {
     if (channel.id !== msg.channelId || msg.videoId !== videoId) return;
@@ -43,41 +40,41 @@ export function VideoEditor({ videoId }: { videoId: string }) {
 
   return (
     <div className="p-6 flex w-full flex-col">
-      <Stepper value={currenntTab} onValueChange={setCurrentTab}>
+      {/* <Stepper value={currenntTab} onValueChange={setCurrentTab}>
         <StepperList>
-          {steps.map((t) => (
-            <StepperTrigger key={t.value} value={t.value}>
-              {t.label}
+          {steps.map((step) => (
+            <StepperTrigger key={step.value} value={step.value}>
+              {step.label}
             </StepperTrigger>
           ))}
-        </StepperList>
-        {isLoading ? (
-          <div className="size-full flex justify-center items-center">
-            <Spinner />
-          </div>
-        ) : data ? (
-          <StepperContent
-            value={0}
-            tabIndex={undefined}
-            className="flex w-full"
-          >
-            <div className="grid grid-cols-2 w-full gap-6">
-              <VideoMetadataForm
-                channelId={channel.id}
-                videoId={data.id}
-                title={data.title}
-                description={data.description}
-                visibility={data.visibility}
-              />
-              <VideoPreview
-                status={data.source.status}
-                playback={data.playback}
-                videoId={videoId}
-              />
-            </div>
-          </StepperContent>
-        ) : null}
-      </Stepper>
+        </StepperList> */}
+      {isLoading ? (
+        <div className="size-full flex justify-center items-center">
+          <Spinner />
+        </div>
+      ) : data ? (
+        // <StepperContent
+        //   value={0}
+        //   tabIndex={undefined}
+        //   className="flex w-full"
+        // >
+        <div className="grid grid-cols-2 w-full gap-6">
+          <VideoMetadataForm
+            channelId={channel.id}
+            videoId={data.id}
+            title={data.title}
+            description={data.description}
+            visibility={data.visibility}
+          />
+          <VideoPreview
+            status={data.source.status}
+            playback={data.playback}
+            videoId={videoId}
+          />
+        </div>
+      ) : // </StepperContent>
+      null}
+      {/* </Stepper> */}
       <div className="flex w-full items-center justify-end gap-2">
         <div className="flex items-center justify-end gap-2">
           {currenntTab !== 0 && (
@@ -183,8 +180,10 @@ export function VideoMetadataForm({
             <field.Select
               label="Visiblity"
               placeholder="Visibility"
-              defaultValue={visibility === 'draft' ? undefined : visibility}
               items={visibilityOptions}
+              mapValue={(visibility) =>
+                visibility === 'draft' ? null : visibility
+              }
               field={field}
               required
             />

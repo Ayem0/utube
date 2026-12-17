@@ -132,8 +132,9 @@
 //   static Layer = Layer.effect(this, this.make);
 // }
 
-import { Context, Effect, type Stream } from "effect";
-import { S3Error } from "./s3-errors";
+import type { Effect } from 'effect';
+import { Context, type Stream } from 'effect';
+import type { S3Error } from './s3-errors';
 
 export interface S3Api {
   getFile(params: {
@@ -154,12 +155,12 @@ export interface S3Api {
       expiresInSeconds?: number;
     } & (
       | {
-          method: "PUT" | "POST";
+          method: 'PUT' | 'POST';
           sizeBytes: number;
           mimeType: string;
         }
       | {
-          method: "GET" | "DELETE" | "HEAD";
+          method: 'GET' | 'DELETE' | 'HEAD';
           sizeBytes?: never;
           mimeType?: never;
         }
@@ -167,4 +168,4 @@ export interface S3Api {
   ): Effect.Effect<string, S3Error>;
 }
 
-export class S3 extends Context.Service<S3, S3Api>()("S3") {}
+export class S3 extends Context.Service<S3, S3Api>()('S3') {}

@@ -15,6 +15,7 @@
     "@types/node": "catalog:tooling"
   },
   "dependencies": {
+    "@effect/platform-bun": "catalog:effect",
     "@effect/sql-pg": "catalog:effect",
     "@repo/db": "workspace:*",
     "@repo/domain": "workspace:*",

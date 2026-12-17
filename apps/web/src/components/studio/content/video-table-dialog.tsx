@@ -9,7 +9,7 @@ export function VideoTableDialog() {
     from: '/_studio/studio/$channelId/_content/content/videos',
   });
   const close = () => {
-    navigate({
+    void navigate({
       search: (prev) => ({
         ...prev,
         videoId: undefined,

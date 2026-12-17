@@ -46,6 +46,7 @@ export function VideoPlayerVolume() {
         <div className="overflow-hidden">
           <div className="w-20 h-9 flex items-center pl-1 pr-2">
             <Slider
+              orientation="horizontal"
               className="w-full"
               min={0}
               max={1}

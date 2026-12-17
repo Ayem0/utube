@@ -6,7 +6,7 @@ import {
 } from '@repo/ui/components/input-group';
 import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
-import type { RefObject} from 'react';
+import type { RefObject } from 'react';
 import type { FieldProps } from '@/components/form/base-field';
 import { BaseField } from '@/components/form/base-field';
 

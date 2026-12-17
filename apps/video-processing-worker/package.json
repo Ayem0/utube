@@ -19,7 +19,6 @@
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
-    "@types/bun": "catalog:tooling",
     "@cloudflare/workers-types": "catalog:alchemy"
   }
 }

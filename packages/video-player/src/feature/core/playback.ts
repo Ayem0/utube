@@ -1,7 +1,7 @@
-import { createFeature } from "../feature";
+import { createFeature } from '../feature';
 
 export const playbackFeature = createFeature({
-  name: "playback",
+  name: 'playback',
   getState: (defaultPlaybackRate: number = 1) => ({
     paused: true,
     waiting: false,
@@ -57,25 +57,25 @@ export const playbackFeature = createFeature({
       ctx.state.ended(video.ended);
       ctx.state.loop(video.loop);
     });
-    ctx.events.video("play", () => {
+    ctx.events.video('play', () => {
       ctx.batch(() => {
         ctx.state.paused(false);
         ctx.state.ended(false);
       });
     });
-    ctx.events.video("pause", () => {
+    ctx.events.video('pause', () => {
       ctx.state.paused(true);
     });
-    ctx.events.video("waiting", () => {
+    ctx.events.video('waiting', () => {
       ctx.state.waiting(true);
     });
-    ctx.events.video("playing", () => {
+    ctx.events.video('playing', () => {
       ctx.state.waiting(false);
     });
-    ctx.events.video("ended", () => {
+    ctx.events.video('ended', () => {
       ctx.state.ended(true);
     });
-    ctx.events.video("ratechange", () => {
+    ctx.events.video('ratechange', () => {
       const video = ctx.getVideo();
       if (!video) return;
       ctx.state.playbackRate(video.playbackRate);

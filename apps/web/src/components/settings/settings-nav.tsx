@@ -1,9 +1,6 @@
 import { Sidebar, SidebarContent } from '@repo/ui/components/sidebar';
-import {
-  SidebarSection
-} from '../sidebar/sidebar-section';
-import type {
-  SidebarSectionProps} from '../sidebar/sidebar-section';
+import { SidebarSection } from '../sidebar/sidebar-section';
+import type { SidebarSectionProps } from '../sidebar/sidebar-section';
 
 const nav: SidebarSectionProps = {
   label: 'Settings',

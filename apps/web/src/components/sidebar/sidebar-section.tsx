@@ -82,7 +82,7 @@ export function SidebarSection({
               render={
                 <Link
                   {...item.url}
-                  className="data-[status=active]:bg-sidebar-accent h-10 [&>svg]:size-6 gap-6 px-3 py-2 group-data-[collapsible=icon]:size-16 flex group-data-[state=collapsed]:flex-col group-data-[state=collapsed]:gap-2 group-data-[state=collapsed]:[&_span]:text-[10px]"
+                  className="data-[status=active]:bg-sidebar-accent h-10! [&>svg]:size-6! gap-6! px-3! py-2! group-data-[collapsible=icon]:size-16! flex group-data-[state=collapsed]:flex-col! group-data-[state=collapsed]:gap-2! group-data-[state=collapsed]:[&_span]:text-[10px]!"
                 >
                   {item.icon && <item.icon className={item.iconClassName} />}
                   <span>{item.label}</span>

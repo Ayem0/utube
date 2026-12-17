@@ -9,8 +9,7 @@
     "strict": true,
     "noEmit": true,
     "paths": {
-      "*": ["/*"],
-      "@repo/ui/*": ["./src/*"]
+      "@workspace/ui/*": ["./src/*"]
     }
   },
   "include": ["."],

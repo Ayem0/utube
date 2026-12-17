@@ -9,7 +9,10 @@ import type { VideoProcessingResult } from '@repo/contracts/schemas/video-proces
 import { VideoProcessingContainer } from '@repo/infra/containers';
 import { VideoProcessingDO } from '@repo/infra/dos';
 import { UploadsBucket, VideosBucket } from '@repo/infra/ressources';
-import { VideoProcessingResultDeferred, VideoProcessingWorkflow } from '@repo/infra/workflows';
+import {
+  VideoProcessingResultDeferred,
+  VideoProcessingWorkflow,
+} from '@repo/infra/workflows';
 import * as Alchemy from 'alchemy';
 import { Cause, Clock, Duration, Effect, Schedule, Stream } from 'effect';
 import {
@@ -61,14 +64,19 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
     const workflowEngine = yield* WorkflowEngine.WorkflowEngine;
 
     return Effect.gen(function* () {
-      const self = Cloudflare.fromCloudflareFetcher(env.VideoProcessingDO.get(state.id));
+      const self = Cloudflare.fromCloudflareFetcher(
+        env.VideoProcessingDO.get(state.id),
+      );
       const { fetch } = yield* container.getTcpPort(8080);
 
       const getState = state.storage.get<State>(STORAGE_KEY);
       const putState = (value: State) => state.storage.put(STORAGE_KEY, value);
 
       const completeJob = Effect.fn(function* (
-        state: Extract<State, { status: 'RUNNING' | 'STARTING' | 'CANCELLING' }>,
+        state: Extract<
+          State,
+          { status: 'RUNNING' | 'STARTING' | 'CANCELLING' }
+        >,
         result: VideoProcessingResult,
       ) {
         yield* Effect.log(
@@ -136,7 +144,8 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
             yield* putState({ ...newState, revision });
             const now = yield* Clock.currentTimeMillis;
 
-            const active = newState.status === 'RUNNING' || newState.status === 'STARTING';
+            const active =
+              newState.status === 'RUNNING' || newState.status === 'STARTING';
 
             const nextAt = Duration.toMillis(after) + now;
             yield* reconcileCb.schedule('job', {
@@ -156,7 +165,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
       ) {
         yield* container.interceptAllOutboundHttp(self);
         yield* container.start({ enableInternet: false });
-        const body = yield* HttpBody.jsonSchema(VideoProcessingContainerProcessPayloadSchema)({
+        const body = yield* HttpBody.jsonSchema(
+          VideoProcessingContainerProcessPayloadSchema,
+        )({
           assetId: state.assetId,
           attemptId: state.attemptId,
           executionId: state.executionId,
@@ -164,7 +175,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
           url: `http://r2.get/${state.assetKey}`,
         });
 
-        yield* fetch(HttpClientRequest.post('http://container/process', { body })).pipe(
+        yield* fetch(
+          HttpClientRequest.post('http://container/process', { body }),
+        ).pipe(
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.timeout('10 seconds'),
           Effect.tapCause((cause) =>
@@ -200,7 +213,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
           });
         }
 
-        const body = yield* HttpBody.jsonSchema(VideoProcessingContainerTrackPayloadSchema)({
+        const body = yield* HttpBody.jsonSchema(
+          VideoProcessingContainerTrackPayloadSchema,
+        )({
           attemptId: state.attemptId,
           assetId: state.assetId,
           executionId: state.executionId,
@@ -210,7 +225,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
         ).pipe(
           Effect.flatMap(HttpClientResponse.filterStatusOk),
           Effect.flatMap(
-            HttpClientResponse.schemaBodyJson(VideoProcessingContainerTrackResultSchema),
+            HttpClientResponse.schemaBodyJson(
+              VideoProcessingContainerTrackResultSchema,
+            ),
           ),
           Effect.timeout('10 seconds'),
           Effect.retry({
@@ -237,7 +254,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
         }
       });
 
-      const reconcileCancelling = Effect.fn(function* (state: State & { status: 'CANCELLING' }) {
+      const reconcileCancelling = Effect.fn(function* (
+        state: State & { status: 'CANCELLING' },
+      ) {
         yield* completeJob(state, {
           success: false,
           reason: 'Canceled',
@@ -246,7 +265,10 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
       });
 
       const reconcileCompleted = Effect.fn(
-        function* (state: State & { status: 'COMPLETED' }, transitionFn: TransitionFn) {
+        function* (
+          state: State & { status: 'COMPLETED' },
+          transitionFn: TransitionFn,
+        ) {
           yield* Effect.log('Completed');
           const deferred = VideoProcessingResultDeferred(state.attemptId);
           const token = DurableDeferred.tokenFromExecutionId(deferred, {
@@ -287,14 +309,17 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
               const key = pathname.slice(1);
               const rangeHeader = request.headers['range'];
               const obj = yield* uploadsBucket.get(key, {
-                range: rangeHeader ? new Headers({ range: rangeHeader }) : undefined,
+                range: rangeHeader
+                  ? new Headers({ range: rangeHeader })
+                  : undefined,
               });
 
               if (!obj) return HttpServerResponse.empty({ status: 404 });
 
               const headers: Record<string, string> = {
                 'accept-ranges': 'bytes',
-                'content-type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
+                'content-type':
+                  obj.httpMetadata?.contentType ?? 'application/octet-stream',
                 etag: obj.httpEtag,
               };
 
@@ -330,7 +355,9 @@ const VideoProcessingDOLayer = VideoProcessingDO.make(
               }
 
               // Preserve Content-Length when using an Effect Stream.
-              const { readable, writable } = new FixedLengthStream(contentLength);
+              const { readable, writable } = new FixedLengthStream(
+                contentLength,
+              );
 
               void Stream.toReadableStream(obj.body)
                 .pipeTo(writable)

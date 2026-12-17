@@ -23,7 +23,9 @@ const VideoValidationDOLayer = VideoValidationDO.make(
     const uploadsBucket = yield* Cloudflare.R2.ReadBucket(UploadsBucket);
 
     return Effect.gen(function* () {
-      const self = Cloudflare.fromCloudflareFetcher(env.VideoValidationDO.get(state.id));
+      const self = Cloudflare.fromCloudflareFetcher(
+        env.VideoValidationDO.get(state.id),
+      );
       const { fetch } = yield* container.getTcpPort(8080);
       return {
         fetch: Effect.gen(function* () {
@@ -35,14 +37,17 @@ const VideoValidationDOLayer = VideoValidationDO.make(
               const key = pathname.slice(1);
               const rangeHeader = request.headers['range'];
               const obj = yield* uploadsBucket.get(key, {
-                range: rangeHeader ? new Headers({ range: rangeHeader }) : undefined,
+                range: rangeHeader
+                  ? new Headers({ range: rangeHeader })
+                  : undefined,
               });
 
               if (!obj) return HttpServerResponse.empty({ status: 404 });
 
               const headers: Record<string, string> = {
                 'accept-ranges': 'bytes',
-                'content-type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
+                'content-type':
+                  obj.httpMetadata?.contentType ?? 'application/octet-stream',
                 etag: obj.httpEtag,
               };
 
@@ -78,7 +83,9 @@ const VideoValidationDOLayer = VideoValidationDO.make(
               }
 
               // Preserve Content-Length when using an Effect Stream.
-              const { readable, writable } = new FixedLengthStream(contentLength);
+              const { readable, writable } = new FixedLengthStream(
+                contentLength,
+              );
 
               void Stream.toReadableStream(obj.body)
                 .pipeTo(writable)
@@ -98,15 +105,23 @@ const VideoValidationDOLayer = VideoValidationDO.make(
         }),
         validate: Effect.fn(function* (assetKey: string) {
           yield* container.interceptAllOutboundHttp(self);
-          const body = yield* HttpBody.jsonSchema(VideoValidateContainerValidatePayloadSchema)({
+          const body = yield* HttpBody.jsonSchema(
+            VideoValidateContainerValidatePayloadSchema,
+          )({
             url: `http://r2.get/${assetKey}`,
           });
 
           return yield* container
             .start({ enableInternet: false })
             .pipe(
-              Effect.andThen(fetch(HttpClientRequest.post('http://container/validate', { body }))),
-              Effect.flatMap(HttpClientResponse.schemaBodyJson(VideoValidateResultSchema)),
+              Effect.andThen(
+                fetch(
+                  HttpClientRequest.post('http://container/validate', { body }),
+                ),
+              ),
+              Effect.flatMap(
+                HttpClientResponse.schemaBodyJson(VideoValidateResultSchema),
+              ),
               Effect.timeout('5 minutes'),
             );
         }),

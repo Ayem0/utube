@@ -38,12 +38,13 @@ export function VideoPlayer({
   storyboardUrl,
 }: VideoPlayerProps) {
   const refreshQuery = useCallback(async () => {
-    const res = await getApi().video({ id: videoId }).refresh.get();
-    if (!res.data) {
-      throw new Error('Failed to refresh token');
-    }
-    return res.data;
-  }, [videoId]) ;
+    // const res = await getApi().video({ id: videoId }).refresh.get();
+    // if (!res.data) {
+    //   throw new Error('Failed to refresh token');
+    // }
+    return { token: '', exp: 1000000000000000 };
+    // return res.data;
+  }, [videoId]);
   return (
     <ClientOnly>
       <PlayerProvider player={watchPlayer}>

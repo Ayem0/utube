@@ -1,20 +1,19 @@
 {
-    "name": "@repo/video-player",
-    "version": "0.0.0",
-    "private": true,
-    "exports": {
-        "./*": "./src/*.ts"
-    },
-    "scripts": {
-        "typecheck": "tsc --noEmit"
-    },
-    "devDependencies": {
-        "@repo/eslint-config": "workspace:*",
-        "@repo/typescript-config": "workspace:*",
-        "@types/node": "catalog:tooling"
-    },
-    "dependencies": {
-        "dashjs": "^5.1.1",
-        "hls.js": "^1.6.15"
-    }
+  "name": "@repo/video-player",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@repo/eslint-config": "workspace:*",
+    "@repo/typescript-config": "workspace:*"
+  },
+  "dependencies": {
+    "dashjs": "^5.1.1",
+    "hls.js": "^1.6.15"
+  }
 }

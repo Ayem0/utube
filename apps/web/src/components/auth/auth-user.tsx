@@ -27,7 +27,7 @@ export function AuthUser({ user }: { user: User }) {
   const handleLogout = async () => {
     setIsLoggingOut(true);
     await authClient.signOut();
-    router.invalidate();
+    await router.invalidate();
     setIsLoggingOut(false);
   };
   return (

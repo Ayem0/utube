@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Segmented MSE and hls.js</title>
+<style>
+  * {
+    box-sizing: border-box
+  }
+
+  body {
+    margin: 0 auto;
+    padding: 24px;
+    max-width: 1280px;
+    background: #10171e;
+    color: #eef6ff;
+    font: 16px/1.5 system-ui, sans-serif
+  }
+
+  h1 {
+    font-size: clamp(23px, 3vw, 34px);
+    margin: 0
+  }
+
+  p {
+    color: #bacad5;
+    margin: 6px 0 16px
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap
+  }
+
+  button,
+  select,
+  input::file-selector-button {
+    border: 1px solid #536576;
+    border-radius: 7px;
+    background: #20313e;
+    color: inherit;
+    padding: 9px 14px;
+    cursor: pointer;
+    font: inherit
+  }
+
+  input {
+    max-width: 100%;
+    font-size: 15px
+  }
+
+  button {
+    background: #75e4c3;
+    border-color: transparent;
+    color: #112932;
+    font-weight: 650
+  }
+
+  button:disabled,
+  select:disabled {
+    opacity: .5;
+    cursor: default
+  }
+
+  #status {
+    color: #75e4c3;
+    margin: 14px 0;
+    font-size: 15px
+  }
+
+  video {
+    display: block;
+    width: 100%;
+    max-height: 58vh;
+    aspect-ratio: 16/9;
+    background: #080b0f
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums
+  }
+
+  th,
+  td {
+    text-align: right;
+    border-bottom: 1px solid #354550;
+    padding: 10px
+  }
+
+  th {
+    font-size: 13px;
+    color: #bacad5
+  }
+
+  th:first-child,
+  td:first-child {
+    text-align: left
+  }
+
+  small {
+    display: block;
+    color: #a6bbc9;
+    margin-top: 12px
+  }
+
+  .scroll {
+    overflow: auto
+  }
+</style>
+
+<h1>Segmented MSE and hls.js</h1>
+<p>Same video-only VOD, same speed. Compare complete buffering with starting on the first playable frame. Keep the tab
+  visible.</p>
+<div class="controls">
+  <label>Playlist <input id="path" size="38" value="/out/dash/media_7-mehd.m3u8"
+      style="background:#20313e;border:1px solid #536576;border-radius:6px;color:inherit;padding:10px"></label>
+  <label>Speed <select id="rate">
+      <option value="1">1×</option>
+      <option value="2" selected>2×</option>
+    </select></label>
+  <span id="version"></span>
+</div>
+<div class="controls" style="margin-top:12px">
+  <button id="mp">MSE · preload</button><button id="hp">hls.js · preload</button>
+  <button id="me">MSE · early</button><button id="he">hls.js · early</button>
+  <button id="stop" disabled>Stop</button>
+</div>
+<div role="status" id="status">Ready for a short H.264 VOD with separate init and media files.</div>
+<div id="screen"><video muted playsinline></video></div>
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Path</th>
+        <th>Rate</th>
+        <th>Elapsed</th>
+        <th>Waits</th>
+        <th>Wait time</th>
+        <th>Longest</th>
+        <th>Dropped / total</th>
+        <th>Drop rate</th>
+        <th>At start</th>
+      </tr>
+    </thead>
+    <tbody id="results"></tbody>
+  </table>
+</div>
+<small>At start shows seconds buffered at first playing. Timing and drops exclude startup. Waits are measured from
+  waiting to playing. Open DevTools for each wait and its buffered range. Early playback can start fully buffered on
+  localhost.</small>
+<script src="./hls.min.js"></script>
+<script>
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const rate = byId('rate'), results = byId('results'), path = byId('path');
+  const message = text => {byId('status').textContent = text;};
+  const modes = {mp: 'MSE preload', hp: 'hls.js preload', me: 'MSE early', he: 'hls.js early'};
+  let active;
+  function controls() {
+    path.disabled = rate.disabled = Boolean(active);
+    for (const id of Object.keys(modes)) byId(id).disabled = Boolean(active) || (id[0] === 'h' && !window.Hls);
+    byId('stop').disabled = !active;
+  }
+  function ahead(v) {
+    const t = v.currentTime, b = v.buffered;
+    for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.001 && t < b.end(i)) return b.end(i) - t;
+    return 0;
+  }
+  function cleanup(run) {
+    if (active !== run) return;
+    active = null;
+    run.controller.abort();
+    clearTimeout(run.timeout);
+    clearInterval(run.poll);
+    run.hls?.destroy();
+    run.video.pause();
+    run.video.removeAttribute('src');
+    run.video.load();
+    if (run.url) URL.revokeObjectURL(run.url);
+    controls();
+  }
+
+  function start(id) {
+    if (active) return;
+    const mode = modes[id], preload = id[1] === 'p';
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    byId('screen').replaceChildren(video);
+    const run = active = {video, controller: new AbortController()};
+    controls();
+    const speed = Number(rate.value);
+    const on = (target, name, cb, once = false) => target.addEventListener(name, cb, {once, signal: run.controller.signal});
+    const fail = err => {
+      if (active !== run) return;
+      message(mode + ' failed — ' + (err.message || err));
+      cleanup(run);
+    };
+
+    const {signal} = run.controller;
+    const playlist = new URL(path.value, location.href);
+    if (playlist.origin !== location.origin || !/^https?:$/.test(playlist.protocol)) return fail(Error('Serve this page over localhost and use a same-origin playlist.'));
+    run.timeout = setTimeout(() => fail(Error('Timed out. Check playlist, segment URLs and buffering.')), 45000);
+    let requested = false, initial = 0;
+    const play = () => {
+      if (active !== run || requested) return;
+      requested = true;
+      clearInterval(run.poll);
+      video.playbackRate = speed;
+      video.play().catch(fail);
+    };
+    const waits = [];
+    let started, baseline, pending, invalid = false;
+    function closeWait(now) {
+      if (!pending) return;
+      waits.push({...pending, ms: now - pending.start});
+      pending = null;
+    }
+    on(video, 'error', () => fail(video.error || Error('Media error')));
+    on(video, 'playing', () => {
+      const now = performance.now();
+      if (started === undefined) {
+        started = now;
+        baseline = video.getVideoPlaybackQuality(); initial = ahead(video);
+        message(mode + ' playing at ' + video.playbackRate + '× • ' + video.videoWidth + ' × ' + video.videoHeight);
+      }
+      closeWait(now);
+    });
+    on(video, 'waiting', () => {
+      if (started === undefined || video.seeking || video.paused || pending) return;
+      const time = video.currentTime;
+      const ranges = video.buffered;
+      let ahead = 0;
+      for (let i = 0; i < ranges.length; i++) {
+        if (time >= ranges.start(i) && time < ranges.end(i)) ahead = ranges.end(i) - time;
+      }
+      pending = {start: performance.now(), mediaTime: time, ahead, readyState: video.readyState};
+    });
+    on(document, 'visibilitychange', () => {if (document.hidden) invalid = true;});
+    on(video, 'ended', () => {
+      const now = performance.now();
+      if (!baseline || invalid || video.playbackRate !== speed) return fail(Error('Repeat the run with the tab visible and the rate unchanged.'));
+      closeWait(now);
+      const q = video.getVideoPlaybackQuality();
+      const n = q.totalVideoFrames - baseline.totalVideoFrames;
+      const d = q.droppedVideoFrames - baseline.droppedVideoFrames;
+      const times = waits.map(w => w.ms);
+      const row = results.insertRow(0);
+      for (const value of [mode, speed + '×', ((now - started) / 1000).toFixed(3) + ' s', waits.length,
+        times.reduce((a, b) => a + b, 0).toFixed(1) + ' ms', Math.max(0, ...times).toFixed(1) + ' ms',
+        d + ' / ' + n, n ? (100 * d / n).toFixed(2) + '%' : '—', initial.toFixed(2) + ' s']) row.insertCell().textContent = value;
+      console.log(mode, speed + '×', 'waits', waits);
+      message(mode + ' completed. Use the same speed for the next comparison.');
+      cleanup(run);
+    });
+    video.defaultPlaybackRate = speed;
+    message('Preparing ' + mode + '…');
+
+    if (!preload) on(video, 'canplay', play, true);
+    try {
+      if (id[0] === 'h') {
+        const hls = run.hls = new Hls();
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (active !== run) return;
+          if (data.fatal) fail(Error(data.details + ' ' + (data.error?.message || '')));
+          else console.warn('hls.js', data.details);
+        });
+        if (preload) {
+          let duration = Infinity;
+          hls.on(Hls.Events.LEVEL_LOADED, (_, data) => {duration = data.details.totalduration;});
+          const check = () => {
+            if (active !== run || requested) return;
+            const b = video.buffered;
+            if (Number.isFinite(duration) && duration > 0 && b.length === 1 && b.start(0) <= 0.05 && b.end(0) >= duration - 0.05) play();
+          };
+          run.poll = setInterval(check, 50);
+          hls.on(Hls.Events.BUFFER_APPENDED, check);
+        }
+        hls.loadSource(playlist.href);
+        hls.attachMedia(video);
+      } else {
+        const ms = new MediaSource();
+        run.url = URL.createObjectURL(ms);
+        on(ms, 'sourceopen', () => pipeline(ms).catch(fail), true);
+        video.src = run.url;
+      }
+    } catch (err) {fail(err)}
+    async function get(url) {
+      const u = new URL(url, playlist);
+      if (u.origin !== location.origin) throw Error('Use local files only.');
+      const r = await fetch(u, {signal});
+      if (!r.ok) throw Error(r.status + ' ' + u.pathname);
+      return r;
+    }
+    async function pipeline(ms) {
+      const text = await (await get(playlist)).text();
+      const maps = [...text.matchAll(/^#EXT-X-MAP:URI="([^"]+)"\s*$/gm)];
+      const parts = text.split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith('#'));
+      if (!text.startsWith('#EXTM3U') || maps.length !== 1 || !parts.length || !text.includes('#EXT-X-ENDLIST') || /#EXT-X-(?:DISCONTINUITY|BYTERANGE|KEY|GAP)/.test(text))
+        throw Error('Expected the direct FFmpeg VOD playlist with one EXT-X-MAP and separate unencrypted segments.');
+      const init = await (await get(maps[0][1])).arrayBuffer();
+      const u = new Uint8Array(init);
+      const i = new TextDecoder('latin1').decode(u).indexOf('avcC');
+      if (i < 0 || u[i + 4] !== 1) throw Error('Expected an H.264 init file.');
+      const codec = 'avc1.' + [...u.slice(i + 5, i + 8)].map(x => x.toString(16).padStart(2, '0')).join('');
+      const sb = ms.addSourceBuffer('video/mp4; codecs="' + codec + '"');
+      async function append(data) {
+        signal.throwIfAborted();
+        await new Promise((resolve, reject) => {
+          const local = new AbortController();
+          const finish = err => {
+            local.abort();
+            signal.removeEventListener('abort', cancel);
+            if (err) reject(err); else resolve();
+          };
+          const cancel = () => finish(Error('Append cancelled'));
+          signal.addEventListener('abort', cancel, {once: true});
+          sb.addEventListener('updateend', () => finish(), {signal: local.signal});
+          sb.addEventListener('error', () => finish(Error('MSE append failed')), {signal: local.signal});
+          try {sb.appendBuffer(data)} catch (err) {finish(err)}
+        });
+      }
+      await append(init);
+      for (const url of parts) await append(await (await get(url)).arrayBuffer());
+      if (signal.aborted) return;
+      ms.endOfStream();
+      if (preload) play();
+    }
+  }
+  byId('stop').onclick = () => {if (active) cleanup(active); message('Stopped. No result recorded.');};
+  for (const id of Object.keys(modes)) byId(id).onclick = () => start(id);
+  path.onchange = () => results.replaceChildren();
+  byId('version').textContent = window.Hls ? 'hls.js ' + Hls.version : 'Place hls.min.js beside this page and reload.';
+  controls();
+</script>
+
+</html>

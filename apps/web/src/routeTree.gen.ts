@@ -14,6 +14,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppSettingsRouteRouteImport } from './routes/_app/_settings/route'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
+import { Route as TestIndexRouteImport } from './routes/test.index'
 import { Route as AppResultsIndexRouteImport } from './routes/_app/results/index'
 import { Route as StudioStudioChannelIdRouteRouteImport } from './routes/_studio/studio/$channelId/route'
 import { Route as AppChannelAtChar123aliasChar125IndexRouteImport } from './routes/_app/_channel/@{$alias}.index'
@@ -46,6 +47,11 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/_auth/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TestIndexRoute = TestIndexRouteImport.update({
+  id: '/test/',
+  path: '/test/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppResultsIndexRoute = AppResultsIndexRouteImport.update({
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
+  '/test/': typeof TestIndexRoute
   '/studio/$channelId': typeof StudioStudioChannelIdRouteRouteWithChildren
   '/results/': typeof AppResultsIndexRoute
   '/settings/account': typeof AppSettingsSettingsAccountRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
+  '/test': typeof TestIndexRoute
   '/results': typeof AppResultsIndexRoute
   '/studio/$channelId': typeof StudioStudioChannelIdIndexRoute
   '/settings/account': typeof AppSettingsSettingsAccountRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/signup': typeof AuthSignupRoute
   '/_app/': typeof AppIndexRoute
+  '/test/': typeof TestIndexRoute
   '/_studio/studio/$channelId': typeof StudioStudioChannelIdRouteRouteWithChildren
   '/_app/results/': typeof AppResultsIndexRoute
   '/_studio/studio/$channelId/_content': typeof StudioStudioChannelIdContentRouteRouteWithChildren
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/test/'
     | '/studio/$channelId'
     | '/results/'
     | '/settings/account'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/test'
     | '/results'
     | '/studio/$channelId'
     | '/settings/account'
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/signup'
     | '/_app/'
+    | '/test/'
     | '/_studio/studio/$channelId'
     | '/_app/results/'
     | '/_studio/studio/$channelId/_content'
@@ -202,6 +214,7 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AuthLoginRoute: typeof AuthLoginRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  TestIndexRoute: typeof TestIndexRoute
   StudioStudioChannelIdRouteRoute: typeof StudioStudioChannelIdRouteRouteWithChildren
 }
 
@@ -240,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof AuthSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/test/': {
+      id: '/test/'
+      path: '/test'
+      fullPath: '/test/'
+      preLoaderRoute: typeof TestIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/results/': {
@@ -388,6 +408,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   AuthLoginRoute: AuthLoginRoute,
   AuthSignupRoute: AuthSignupRoute,
+  TestIndexRoute: TestIndexRoute,
   StudioStudioChannelIdRouteRoute: StudioStudioChannelIdRouteRouteWithChildren,
 }
 export const routeTree = rootRouteImport

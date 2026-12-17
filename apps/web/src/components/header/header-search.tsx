@@ -1,14 +1,15 @@
-import { Button } from '@repo/ui-sdk/components/button';
-import { ButtonGroup } from '@repo/ui-sdk/components/button-group';
+import { Button } from '@repo/ui/components/button';
+import { ButtonGroup } from '@repo/ui/components/button-group';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from '@repo/ui-sdk/components/input-group';
-import { cn } from '@repo/ui-sdk/lib/utils';
+} from '@repo/ui/components/input-group';
+import { cn } from '@repo/ui/lib/utils';
 import { useRouter, useSearch } from '@tanstack/react-router';
 import { ChevronLeft, Search, SearchIcon } from 'lucide-react';
-import { useState } from 'react';
+import type { Ref } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function HeaderSearch() {
   const value = useSearch({
@@ -21,12 +22,29 @@ export function HeaderSearch() {
 
   const [active, setActive] = useState(false);
 
+  const pcInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+
+        if (pcInputRef.current) {
+          pcInputRef.current.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [pcInputRef]);
+
   return (
     <form
       id="search"
       onSubmit={(e) => {
         e.preventDefault();
-        router.navigate({
+        void router.navigate({
           to: '/results',
           search: {
             q: search,
@@ -40,6 +58,7 @@ export function HeaderSearch() {
         id="search-input"
         search={search}
         setSearch={setSearch}
+        inputRef={pcInputRef}
       />
       <div className="flex w-full sm:hidden justify-end">
         <Button
@@ -80,11 +99,13 @@ function HeaderSearchInput({
   id,
   search,
   setSearch,
+  inputRef,
 }: {
   className?: string;
   id: string;
   search: string;
   setSearch: (v: string) => void;
+  inputRef?: Ref<HTMLInputElement>;
 }) {
   return (
     <ButtonGroup
@@ -104,6 +125,7 @@ function HeaderSearchInput({
           onChange={(e) => setSearch(e.target.value)}
           className="md:text-base! font-sans pb-1.5"
           type="search"
+          ref={inputRef}
         />
         <InputGroupAddon align="inline-start" className="cursor-text">
           <SearchIcon className="text-muted-foreground hidden w-8! h-5!" />

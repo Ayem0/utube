@@ -1,4 +1,4 @@
-import { Effect, Schema, SchemaGetter, SchemaIssue } from "effect";
+import { Effect, Schema, SchemaGetter, SchemaIssue } from 'effect';
 
 export const VideoMetadataFormatSchema = Schema.Struct({
   duration: Schema.FiniteFromString,
@@ -22,55 +22,7 @@ export type VideoMetadataFormatValidated = Schema.Schema.Type<
 >;
 
 export const VideoMetadataSchema = Schema.Struct({
-  streams: Schema.optional(
-    Schema.Array(
-      Schema.Unknown,
-      // Schema.Struct({
-      //   index: Schema.Number,
-
-      //   codec_type: Schema.optional(Schema.String),
-      //   codec_name: Schema.optional(Schema.String),
-
-      //   width: Schema.optional(Schema.Number),
-      //   height: Schema.optional(Schema.Number),
-
-      //   bit_rate: Schema.optional(Schema.NumberFromString),
-      //   nb_frames: Schema.optional(Schema.NumberFromString),
-
-      //   r_frame_rate: Schema.optional(Schema.String),
-      //   avg_frame_rate: Schema.optional(Schema.String),
-
-      //   pix_fmt: Schema.optional(Schema.String),
-
-      //   display_aspect_ratio: Schema.optional(Schema.String),
-
-      //   channels: Schema.optional(Schema.Number),
-      //   sample_rate: Schema.optional(Schema.NumberFromString),
-
-      //   color_space: Schema.optional(Schema.String),
-      //   color_transfer: Schema.optional(Schema.String),
-      //   color_primaries: Schema.optional(Schema.String),
-      //   disposition: Schema.optional(
-      //     Schema.Struct({
-      //       default: Schema.optional(Schema.BooleanFromBit),
-      //     }),
-      //   ),
-
-      //   tags: Schema.optional(
-      //     Schema.Struct({
-      //       rotate: Schema.optional(Schema.NumberFromString),
-      //     }),
-      //   ),
-      //   side_data_list: Schema.optional(
-      //     Schema.Array(
-      //       Schema.Struct({
-      //         rotation: Schema.optional(Schema.Number),
-      //       }),
-      //     ),
-      //   ),
-      // }),
-    ),
-  ),
+  streams: Schema.optional(Schema.Array(Schema.Unknown)),
   format: Schema.optional(VideoMetadataFormatSchema),
 });
 
@@ -78,7 +30,7 @@ export type VideoMetadata = Schema.Schema.Type<typeof VideoMetadataSchema>;
 
 export const VideoMetadataVideoStreamSchemaBase = Schema.Struct({
   index: Schema.Number,
-  codec_type: Schema.Literal("video"),
+  codec_type: Schema.Literal('video'),
   codec_name: Schema.String,
 
   width: Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0))),
@@ -126,7 +78,7 @@ export const VideoMetadataVideoStreamSchema =
       ),
       {
         decode: SchemaGetter.transformEffect((value) => {
-          const [num, den] = value.avg_frame_rate.split("/").map(Number);
+          const [num, den] = value.avg_frame_rate.split('/').map(Number);
           if (
             !num ||
             !den ||
@@ -136,7 +88,7 @@ export const VideoMetadataVideoStreamSchema =
             den <= 0
           ) {
             return Effect.fail(
-              new SchemaIssue.InvalidValue({ message: "Invalid frame rate" }),
+              new SchemaIssue.InvalidValue({ message: 'Invalid frame rate' }),
             );
           }
           return Effect.succeed({
@@ -150,13 +102,13 @@ export const VideoMetadataVideoStreamSchema =
   );
 
 export const VideoMetadataAudioStreamSchema = Schema.Struct({
-  index: Schema.Number,
-  codec_type: Schema.Literal("audio"),
+  index: Schema.Finite,
+  codec_type: Schema.Literal('audio'),
   codec_name: Schema.String,
 
-  bit_rate: Schema.optional(Schema.NumberFromString),
+  bit_rate: Schema.optional(Schema.FiniteFromString),
 
-  sample_rate: Schema.NumberFromString,
+  sample_rate: Schema.FiniteFromString,
   channels: Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0))),
   channel_layout: Schema.String,
   disposition: Schema.optional(

@@ -29,17 +29,29 @@ export function VideoPlayerPlayrate() {
         <DropdownMenuLabel>Playback Rate</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup
-          value={playbackRate}
-          onValueChange={(v: number) => setPlaybackRate(v)}
+          value={String(playbackRate)}
+          onValueChange={(v) => setPlaybackRate(Number(v))}
         >
-          <DropdownMenuRadioItem value={2}>2.00x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={1.75}>1.75x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={1.5}>1.50x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={1.25}>1.25x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={1}>1.00x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={0.75}>0.75x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={0.5}>0.50x</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value={0.25}>0.25x</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(2)}>2.00x</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(1.75)}>
+            1.75x
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(1.5)}>
+            1.50x
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(1.25)}>
+            1.25x
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(1)}>1.00x</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(0.75)}>
+            0.75x
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(0.5)}>
+            0.50x
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value={String(0.25)}>
+            0.25x
+          </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuSubContent>
     </DropdownMenuSub>

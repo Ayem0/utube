@@ -1,14 +1,17 @@
-import Hls, {
-  Events,
+import type {
   LevelsUpdatedData,
   LevelSwitchedData,
   LevelUpdatedData,
   ManifestParsedData,
+} from 'hls.js';
+import Hls, {
+  Events,
   type BufferAppendedData,
   type BufferFlushedData,
-} from "hls.js";
-import { VideoQuality, VideoSource } from "../types";
-import { Engine, EngineOptions, type LoadSourceOptions } from "./engine";
+} from 'hls.js';
+import type { VideoQuality, VideoSource } from '../types';
+import type { EngineOptions } from './engine';
+import { Engine, type LoadSourceOptions } from './engine';
 
 export class HlsEngine extends Engine {
   private hls: Hls;
@@ -31,9 +34,9 @@ export class HlsEngine extends Engine {
       xhrSetup: (xhr, url) => {
         const url2 = new URL(url);
         if (this.token) {
-          url2.searchParams.set("verify", this.token);
+          url2.searchParams.set('verify', this.token);
         }
-        return xhr.open("GET", url2.toString());
+        return xhr.open('GET', url2.toString());
       },
     });
     this.initListeners();
@@ -60,6 +63,53 @@ export class HlsEngine extends Engine {
     if (this.videoEl) this.detachMedia();
     this.videoEl = video;
     this.hls.attachMedia(this.videoEl);
+
+    let waitingSince: number | undefined;
+
+    video.addEventListener('waiting', () => {
+      waitingSince ??= performance.now();
+
+      const { currentTime, buffered } = video;
+      const quality = video.getVideoPlaybackQuality();
+
+      let bufferAhead = 0;
+
+      for (let i = 0; i < buffered.length; i++) {
+        if (buffered.start(i) <= currentTime && buffered.end(i) > currentTime) {
+          bufferAhead = buffered.end(i) - currentTime;
+          break;
+        }
+      }
+
+      console.table({
+        currentTime,
+        bufferAhead,
+        seeking: video.seeking,
+        readyState: video.readyState,
+        droppedFrames: quality.droppedVideoFrames,
+        totalFrames: quality.totalVideoFrames,
+        dropRate: quality.totalVideoFrames
+          ? (
+              (quality.droppedVideoFrames / quality.totalVideoFrames) *
+              100
+            ).toFixed(2) + '%'
+          : '0%',
+      });
+    });
+
+    video.addEventListener('playing', () => {
+      if (waitingSince === undefined) return;
+
+      console.log(
+        `Waiting duration: ${(performance.now() - waitingSince).toFixed(2)} ms`,
+      );
+
+      waitingSince = undefined;
+    });
+
+    video.addEventListener('pause', () => {
+      waitingSince = undefined;
+    });
   };
 
   public detachMedia = () => {
@@ -70,11 +120,11 @@ export class HlsEngine extends Engine {
   /** Set quality to specific quality index */
   public setQuality = (qualityIndex: number) => {
     console.log(
-      "qualityIndex",
+      'qualityIndex',
       qualityIndex,
-      "current hls level",
+      'current hls level',
       this.hls.currentLevel,
-      "auto level enabled",
+      'auto level enabled',
       this.hls.autoLevelEnabled,
     );
     if (qualityIndex < -1 || qualityIndex >= this.hls.levels.length) return;
@@ -143,7 +193,7 @@ export class HlsEngine extends Engine {
   /** Reset engine internal state */
   private resetState = () => {
     this.qualities = [];
-    this.emit("qualitiesChanged", []);
+    this.emit('qualitiesChanged', []);
   };
 
   private initListeners = () => {
@@ -168,9 +218,9 @@ export class HlsEngine extends Engine {
     event: Events.BUFFER_FLUSHED,
     data: BufferFlushedData,
   ) => {
-    console.log("HLS BUFFER_FLUSHED");
+    console.log('HLS BUFFER_FLUSHED');
     if (this.videoEl) {
-      this.emit("bufferedEnd", getMaxBufferedEnd(this.videoEl));
+      this.emit('bufferedEnd', getMaxBufferedEnd(this.videoEl));
     }
   };
 
@@ -178,9 +228,9 @@ export class HlsEngine extends Engine {
     event: Events.BUFFER_APPENDED,
     data: BufferAppendedData,
   ) => {
-    console.log("HLS BUFFER_APPENDED");
+    console.log('HLS BUFFER_APPENDED');
     if (this.videoEl) {
-      this.emit("bufferedEnd", getMaxBufferedEnd(this.videoEl));
+      this.emit('bufferedEnd', getMaxBufferedEnd(this.videoEl));
     }
   };
 
@@ -188,26 +238,26 @@ export class HlsEngine extends Engine {
     event: Events.LEVELS_UPDATED,
     data: LevelsUpdatedData,
   ) => {
-    console.log("HLS LEVELS_UPDATED", data.levels);
+    console.log('HLS LEVELS_UPDATED', data.levels);
     this.qualities = data.levels.map((level, i) => ({
       index: i,
       height: level.height,
       frameRate: level.frameRate,
     }));
-    this.emit("qualitiesChanged", this.qualities);
+    this.emit('qualitiesChanged', this.qualities);
   };
 
   private onManifestParsed = (
     _: Events.MANIFEST_PARSED,
     data: ManifestParsedData,
   ) => {
-    console.log("HLS MANIFEST_PARSED", data);
+    console.log('HLS MANIFEST_PARSED', data);
     this.qualities = data.levels.map((level, i) => ({
       index: i,
       height: level.height,
       frameRate: level.frameRate,
     }));
-    this.emit("qualitiesChanged", this.qualities);
+    this.emit('qualitiesChanged', this.qualities);
     this.hls.startLoad(this.startPosition);
   };
 
@@ -215,7 +265,7 @@ export class HlsEngine extends Engine {
     _: Events.LEVEL_UPDATED,
     data: LevelUpdatedData,
   ) => {
-    console.log("HLS LEVEL_UPDATED", data);
+    console.log('HLS LEVEL_UPDATED', data);
   };
 
   private onLevelSwitched = (
@@ -228,7 +278,7 @@ export class HlsEngine extends Engine {
   private emitQualityChange = (manualLevel?: number) => {
     const quality = this.getCurrentQuality(manualLevel);
     if (quality) {
-      this.emit("qualityChanged", quality);
+      this.emit('qualityChanged', quality);
     }
   };
 }

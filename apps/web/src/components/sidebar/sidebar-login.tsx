@@ -11,7 +11,6 @@ export function SidebarLogin() {
       <Button
         variant="outline"
         className="rounded-2xl h-8.5 px-4"
-        nativeButton={false}
         render={
           <Link to="/login" search={{ redirectUrl: location.pathname }}>
             <UserCircle className="size-6" />

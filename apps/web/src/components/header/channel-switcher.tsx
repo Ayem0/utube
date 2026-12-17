@@ -45,7 +45,7 @@ export function ChannelSwitcherItem({
   const router = useRouter();
   const setSelected = async () => {
     await setSelectedChannelCookie({ data: { channelId: channel.id } });
-    router.invalidate();
+    await router.invalidate();
   };
   return (
     <DropdownMenuItem key={channel.id} onClick={() => setSelected()}>

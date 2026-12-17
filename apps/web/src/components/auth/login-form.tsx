@@ -86,7 +86,7 @@ export function LoginForm() {
       id="product-form"
       onSubmit={(e) => {
         e.preventDefault();
-        form.handleSubmit();
+        void form.handleSubmit();
       }}
     >
       <FieldGroup>

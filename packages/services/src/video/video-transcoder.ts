@@ -18,85 +18,98 @@ interface VideoTranscoderService {
     input: string;
     outputDir: string;
     metadata: VideoMetadataValidated;
-  }) => Effect.Effect<VideoRenditions, VideoTranscodeError | PlatformError, ChildProcessSpawner>;
+  }) => Effect.Effect<
+    VideoRenditions,
+    VideoTranscodeError | PlatformError,
+    ChildProcessSpawner
+  >;
 }
 
-export class VideoTranscoder extends Context.Service<VideoTranscoder, VideoTranscoderService>()(
-  'VideoTranscoder',
-  {
-    make: Effect.gen(function* () {
-      const config = yield* VideoTranscoderConfig;
-      const fs = yield* FileSystem;
+export class VideoTranscoder extends Context.Service<
+  VideoTranscoder,
+  VideoTranscoderService
+>()('VideoTranscoder', {
+  make: Effect.gen(function* () {
+    const config = yield* VideoTranscoderConfig;
+    const fs = yield* FileSystem;
 
-      const makeDirectories = (dirs: string[]) =>
-        Effect.forEach(
-          dirs,
-          (dir) =>
-            fs.makeDirectory(dir, {
-              recursive: true,
-            }),
+    const makeDirectories = (dirs: string[]) =>
+      Effect.forEach(
+        dirs,
+        (dir) =>
+          fs.makeDirectory(dir, {
+            recursive: true,
+          }),
+        { concurrency: 'unbounded' },
+      );
+
+    return {
+      transcode: Effect.fn('VideoTranscoder.transcode')(function* ({
+        input,
+        outputDir,
+        metadata,
+      }) {
+        // TODO make buildFfmpegArgs an effect
+        const entries = generateABREntries(metadata.videoStream);
+        const args = buildArgs({
+          audioStream: metadata.audioStream,
+          entries,
+          input,
+          outputDir,
+          videoStream: metadata.videoStream,
+        });
+
+        yield* Effect.log('Ladder:', entries);
+
+        yield* makeDirectories([
+          `${outputDir}/cmaf`,
+          `${outputDir}/hls`,
+          `${outputDir}/dash`,
+          ...entries.map((_, i) => `${outputDir}/cmaf/${i}`),
+          ...(metadata.audioStream
+            ? [`${outputDir}/cmaf/${entries.length}`]
+            : []),
+        ]);
+
+        const spawn = yield* ChildProcess.make('ffmpeg', args, {
+          stderr: 'pipe',
+          stdout: 'pipe',
+        });
+
+        const [exitCode, stderr] = yield* Effect.all(
+          [
+            spawn.exitCode,
+            spawn.stderr.pipe(Stream.decodeText, Stream.mkString),
+          ],
           { concurrency: 'unbounded' },
         );
 
-      return {
-        transcode: Effect.fn('VideoTranscoder.transcode')(function* ({
-          input,
-          outputDir,
-          metadata,
-        }) {
-          // TODO make buildFfmpegArgs an effect
-          const entries = generateABREntries(metadata.videoStream);
-          const args = buildArgs({
-            audioStream: metadata.audioStream,
-            entries,
-            input,
-            outputDir,
-            videoStream: metadata.videoStream,
+        if (exitCode !== 0) {
+          yield* Effect.log(`ffmpeg exited with code : ${exitCode}`, stderr);
+          return yield* new VideoTranscodeError({
+            cause: stderr,
+            message: `Ffmpeg exited with code : ${exitCode}`,
           });
+        }
 
-          yield* Effect.log('Ladder:', entries);
+        const master = yield* fs.readFileString(
+          `${outputDir}/hls/master.m3u8.tmp2`,
+        );
+        const patched = addFrameRateToMasterM3u8(master, entries);
+        yield* fs.writeFileString(`${outputDir}/hls/master.m3u8`, patched);
 
-          yield* makeDirectories([
-            `${outputDir}/cmaf`,
-            `${outputDir}/hls`,
-            `${outputDir}/dash`,
-            ...entries.map((_, i) => `${outputDir}/cmaf/${i}`),
-            ...(metadata.audioStream ? [`${outputDir}/cmaf/${entries.length}`] : []),
-          ]);
+        // TODO make a new child process that use ffprobe with the media playlist files, and create the VideoRenditions from it
+        // const spawn2 = yield* ChildProcess.make("ffprobe", [])
 
-          const spawn = yield* ChildProcess.make('ffmpeg', args, {
-            stderr: 'pipe',
-            stdout: 'pipe',
-          });
-
-          const [exitCode, stderr] = yield* Effect.all(
-            [spawn.exitCode, spawn.stderr.pipe(Stream.decodeText, Stream.mkString)],
-            { concurrency: 'unbounded' },
-          );
-
-          if (exitCode !== 0) {
-            yield* Effect.log(`ffmpeg exited with code : ${exitCode}`, stderr);
-            return yield* new VideoTranscodeError({
-              cause: stderr,
-              message: `Ffmpeg exited with code : ${exitCode}`,
-            });
-          }
-
-          const master = yield* fs.readFileString(`${outputDir}/hls/master.m3u8.tmp2`);
-          const patched = addFrameRateToMasterM3u8(master, entries);
-          yield* fs.writeFileString(`${outputDir}/hls/master.m3u8`, patched);
-
-          // TODO make a new child process that use ffprobe with the media playlist files, and create the VideoRenditions from it
-          // const spawn2 = yield* ChildProcess.make("ffprobe", [])
-
-          // TODO
-          return [] satisfies VideoRenditions;
-        }, Effect.scoped),
-      };
-    }),
-  },
-) {
-  static Layer = Layer.effect(this, this.make).pipe(Layer.provide(VideoTranscoderConfig.Layer));
+        // TODO
+        return [] satisfies VideoRenditions;
+      }, Effect.scoped),
+    };
+  }),
+}) {
+  static Layer = Layer.effect(this, this.make).pipe(
+    Layer.provide(VideoTranscoderConfig.Layer),
+  );
 }
 
 type ABREntry = {
@@ -106,7 +119,9 @@ type ABREntry = {
   maxrate: number;
   bufsize: number;
 };
-const renditionsShortSide = [144, 240, 360, 480, 720, 1080, 1440, 2160] as const;
+const renditionsShortSide = [
+  144, 240, 360, 480, 720, 1080, 1440, 2160,
+] as const;
 
 function generateABREntries(stream: VideoMetadataVideoStream) {
   const entries: ABREntry[] = [];
@@ -136,7 +151,10 @@ function generateABREntries(stream: VideoMetadataVideoStream) {
 
 // TODO can be improved to check every type of hdr content
 function isHDR(stream: VideoMetadataVideoStream): boolean {
-  return stream.color_transfer === 'smpte2084' || stream.color_transfer === 'arib-std-b67';
+  return (
+    stream.color_transfer === 'smpte2084' ||
+    stream.color_transfer === 'arib-std-b67'
+  );
 }
 
 // TODO can be improved, normalize color if input is sdr but not bt709
@@ -168,9 +186,13 @@ function buildArgs({
 }) {
   const filterComplex = buildFilterComplex(videoStream, entries);
   const isHDRVideo = isHDR(videoStream);
-  const videoArgs = entries.flatMap((entry, i) => buildVideoEncoderArgs(entry, i, isHDRVideo));
+  const videoArgs = entries.flatMap((entry, i) =>
+    buildVideoEncoderArgs(entry, i, isHDRVideo),
+  );
   const audioArgs = buildAudioArgs(audioStream);
-  const adaptation_sets = audioStream ? 'id=0,streams=v id=1,streams=a' : 'id=0,streams=v';
+  const adaptation_sets = audioStream
+    ? 'id=0,streams=v id=1,streams=a'
+    : 'id=0,streams=v';
   return [
     '-y',
     '-i',
@@ -207,13 +229,21 @@ function buildArgs({
   ];
 }
 
-function buildFilterComplex(videoStream: VideoMetadataVideoStream, entries: ABREntry[]) {
+function buildFilterComplex(
+  videoStream: VideoMetadataVideoStream,
+  entries: ABREntry[],
+) {
   const labels = entries.map((_, i) => `[s${i}]`).join('');
   const normalizationFilters = buildNormalizationFilters(videoStream);
-  const sourceFilters = [...normalizationFilters, `split=${entries.length}${labels}`];
+  const sourceFilters = [
+    ...normalizationFilters,
+    'setsar=sar:max=65535',
+    `split=${entries.length}${labels}`,
+  ];
   const source = `[0:${videoStream.index}]${sourceFilters.join(',')}`;
   const renditions = entries.map((entry, i) => {
-    const scale = `scale=w='if(gte(dar,1),-2,${entry.short})':h='if(gte(dar,1),${entry.short},-2)':flags=lanczos:reset_sar=1`;
+    // scale to preserve input dar to the output and generate output with sar ~1:1
+    const scale = `scale=w='if(gte(dar,1),2*round(${entry.short}*dar/2),${entry.short})':h='if(gte(dar,1),${entry.short},2*round(${entry.short}*dar/2))':flags=lanczos`;
     const filters = [scale, `fps=${entry.fps}`];
 
     return `[s${i}]${filters.join(',')}[v${i}]`;
@@ -243,6 +273,8 @@ function buildVideoEncoderArgs(entry: ABREntry, i: number, hdr: boolean) {
     '0',
     `-flags:v:${i}`,
     '+cgop',
+    `-slices:v:${i}`,
+    '8',
     `-keyint_min:v:${i}`,
     `${gop}`,
     // Request keyframes at segment boundaries

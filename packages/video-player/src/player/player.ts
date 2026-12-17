@@ -1,17 +1,15 @@
-import {
-  Engine,
-  EngineOptions,
-  type EngineEvents,
-  type LoadSourceOptions,
-} from "../engine/engine";
-import { createEngine } from "../engine/factory";
-import {
+import type { Engine, EngineOptions } from '../engine/engine';
+import { type EngineEvents, type LoadSourceOptions } from '../engine/engine';
+import { createEngine } from '../engine/factory';
+import type {
   FeatureContext,
   FeatureDependencies,
   FeatureInternalState,
   FeatureRegistry,
   Features,
   FeatureState,
+} from '../feature/feature';
+import {
   type FeatureApi,
   type FeatureDependencyContext,
   type FeatureEvents,
@@ -20,29 +18,29 @@ import {
   type FeatureStateArgs,
   type PlayerFeatureOptions,
   type WritableFeatureDependencyContext,
-} from "../feature/feature";
+} from '../feature/feature';
+import type { Store } from '../store/store';
 import {
   createStore,
-  Store,
   type DeepSignal,
   type ReadOnlyDeepSignal,
-} from "../store/store";
-import { Disposer, VideoSource } from "../types";
+} from '../store/store';
+import type { Disposer, VideoSource } from '../types';
 
 export type ControllerContext<T extends Features> = {
-  apis: FeatureRegistry<T>["api"];
-  state: ReadOnlyDeepSignal<FeatureRegistry<T>["state"]>;
-  effect: Store<FeatureRegistry<T>["state"]>["effect"];
-  computed: Store<FeatureRegistry<T>["state"]>["computed"];
+  apis: FeatureRegistry<T>['api'];
+  state: ReadOnlyDeepSignal<FeatureRegistry<T>['state']>;
+  effect: Store<FeatureRegistry<T>['state']>['effect'];
+  computed: Store<FeatureRegistry<T>['state']>['computed'];
 };
 
 export class Player<const T extends Features> {
-  private _store: Store<FeatureRegistry<T>["state"]>;
-  private featuresInternalState: FeatureRegistry<T>["internalState"];
+  private _store: Store<FeatureRegistry<T>['state']>;
+  private featuresInternalState: FeatureRegistry<T>['internalState'];
   private engine: Engine;
   private videoEl: HTMLVideoElement | null = null;
   private containerEl: HTMLDivElement | null = null;
-  private _apis: FeatureRegistry<T>["api"];
+  private _apis: FeatureRegistry<T>['api'];
   private features: T;
   private featureDisposers = new Map<string, Disposer[]>();
   private featureContexts = new Map<string, FeatureContext<any, any, any>>();
@@ -91,6 +89,7 @@ export class Player<const T extends Features> {
     this.features.forEach((feature) => {
       feature.onBeforeSourceLoad?.(this.getFeatureContext(feature));
     });
+    console.log('LOADING SOURCE');
     this.engine.loadSource(source, options);
     this.features.forEach((feature) => {
       feature.onSourceLoad?.(this.getFeatureContext(feature));
@@ -105,14 +104,14 @@ export class Player<const T extends Features> {
     return {
       apis: this.apis,
       state: this._store.state as ReadOnlyDeepSignal<
-        FeatureRegistry<T>["state"]
+        FeatureRegistry<T>['state']
       >,
       effect: this._store.effect,
       computed: this._store.computed,
     };
   };
 
-  public get store(): Pick<typeof this._store, "select" | "subscribe"> {
+  public get store(): Pick<typeof this._store, 'select' | 'subscribe'> {
     return this._store;
   }
 
@@ -131,10 +130,10 @@ export class Player<const T extends Features> {
       getVideo: () => this.videoEl,
       getContainer: () => this.containerEl,
       state: this._store.select(
-        (s) => s[feature.name as F["name"]],
+        (s) => s[feature.name as F['name']],
       ) as DeepSignal<FeatureState<F>>,
       internalState: this.featuresInternalState[
-        feature.name as F["name"]
+        feature.name as F['name']
       ] as FeatureInternalState<F>,
       dependencies: this.createFeatureDependencies(feature),
       events: this.createFeatureEvents(feature),
@@ -152,21 +151,21 @@ export class Player<const T extends Features> {
       container: (type, listener, options) => {
         this.addFeatureDisposer(
           featureName,
-          this.addEventListener("container", type, listener, options),
+          this.addEventListener('container', type, listener, options),
         );
       },
 
       video: (type, listener, options) => {
         this.addFeatureDisposer(
           featureName,
-          this.addEventListener("video", type, listener, options),
+          this.addEventListener('video', type, listener, options),
         );
       },
 
       engine: (type, listener) => {
         this.addFeatureDisposer(
           featureName,
-          this.addEventListener("engine", type, listener),
+          this.addEventListener('engine', type, listener),
         );
       },
     };
@@ -183,14 +182,14 @@ export class Player<const T extends Features> {
     const addDependency = <D extends FeatureDependencies<F>[number]>(
       dependency: D,
     ) => {
-      dependencies[dependency.name as D["name"]] = {
+      dependencies[dependency.name as D['name']] = {
         state: this._store.select(
-          (s) => s[dependency.name as D["name"]],
+          (s) => s[dependency.name as D['name']],
         ) as DeepSignal<FeatureState<D>>,
         get api() {
-          return that._apis[dependency.name as D["name"]] as FeatureApi<D>;
+          return that._apis[dependency.name as D['name']] as FeatureApi<D>;
         },
-      } as FeatureDependencyContext<FeatureDependencies<F>>[D["name"]];
+      } as FeatureDependencyContext<FeatureDependencies<F>>[D['name']];
     };
 
     for (const dependency of feature.dependencies ?? []) {
@@ -200,34 +199,34 @@ export class Player<const T extends Features> {
   }
 
   private addEventListener<K extends keyof EngineEvents>(
-    to: "engine",
+    to: 'engine',
     type: K,
     listener: (...args: EngineEvents[K]) => void,
     options?: never,
   ): Disposer;
 
   private addEventListener<K extends keyof HTMLVideoElementEventMap>(
-    to: "video",
+    to: 'video',
     type: K,
     listener: (event: HTMLVideoElementEventMap[K]) => void,
     options?: AddEventListenerOptions,
   ): Disposer;
 
   private addEventListener<K extends keyof HTMLElementEventMap>(
-    to: "container",
+    to: 'container',
     type: K,
     listener: (event: HTMLElementEventMap[K]) => void,
     options?: AddEventListenerOptions,
   ): Disposer;
 
   private addEventListener(
-    to: "engine" | "video" | "container",
+    to: 'engine' | 'video' | 'container',
     type: PropertyKey,
     listener: unknown,
     options?: AddEventListenerOptions,
   ): Disposer {
     switch (to) {
-      case "engine": {
+      case 'engine': {
         const engineListener = listener as (
           ...args: EngineEvents[keyof EngineEvents]
         ) => void;
@@ -237,7 +236,7 @@ export class Player<const T extends Features> {
         return () =>
           this.engine.off(type as keyof EngineEvents, engineListener);
       }
-      case "video": {
+      case 'video': {
         const video = this.videoEl;
 
         if (!video) return () => {};
@@ -258,7 +257,7 @@ export class Player<const T extends Features> {
           );
       }
 
-      case "container": {
+      case 'container': {
         const container = this.containerEl;
 
         if (!container) return () => {};
@@ -296,10 +295,10 @@ export class Player<const T extends Features> {
   }
 
   private createFeatureApi(features: T) {
-    const apis = {} as FeatureRegistry<T>["api"];
+    const apis = {} as FeatureRegistry<T>['api'];
 
     for (const feature of features) {
-      apis[feature.name as T[number]["name"]] = feature.getApi(
+      apis[feature.name as T[number]['name']] = feature.getApi(
         this.getFeatureContext(feature),
       );
     }
@@ -307,27 +306,27 @@ export class Player<const T extends Features> {
   }
 
   private createFeatureInternalState(features: T) {
-    const internalState = {} as FeatureRegistry<T>["internalState"];
+    const internalState = {} as FeatureRegistry<T>['internalState'];
     for (const feature of features) {
       const args = ((
-        (this.featureOptions[feature.name as T[number]["name"]] ??
+        (this.featureOptions[feature.name as T[number]['name']] ??
           {}) as FeatureInit<T[number]>
       )?.internalStateArgs ?? []) as FeatureInternalStateArgs<T[number]>;
-      internalState[feature.name as T[number]["name"]] =
+      internalState[feature.name as T[number]['name']] =
         feature.getInternalState(...args);
     }
     return internalState;
   }
 
-  private createFeatureState(features: T): FeatureRegistry<T>["state"] {
-    const state = {} as FeatureRegistry<T>["state"];
+  private createFeatureState(features: T): FeatureRegistry<T>['state'] {
+    const state = {} as FeatureRegistry<T>['state'];
 
     for (const feature of features) {
       const args = ((
-        (this.featureOptions[feature.name as T[number]["name"]] ??
+        (this.featureOptions[feature.name as T[number]['name']] ??
           {}) as FeatureInit<T[number]>
       )?.stateArgs ?? []) as FeatureStateArgs<T[number]>;
-      state[feature.name as T[number]["name"]] = feature.getState(...args);
+      state[feature.name as T[number]['name']] = feature.getState(...args);
     }
 
     return state;

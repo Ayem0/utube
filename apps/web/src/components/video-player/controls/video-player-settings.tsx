@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from '@repo/ui/components/dropdown-menu';
 import { Settings } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
 
 export function VideoPlayerSettings({
   children,
@@ -14,6 +15,13 @@ export function VideoPlayerSettings({
   children: React.ReactNode;
 }) {
   const { containerRef } = usePlayerRefs();
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    console.log('in the layout effect trying to capture the container element');
+    console.log(!!containerRef.current);
+    setContainer(containerRef.current);
+  }, [containerRef]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -28,7 +36,7 @@ export function VideoPlayerSettings({
         align="center"
         sideOffset={32}
         className="w-80"
-        container={containerRef}
+        container={container}
       >
         <DropdownMenuGroup>{children}</DropdownMenuGroup>
       </DropdownMenuContent>
