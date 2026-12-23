@@ -3,7 +3,8 @@
  * TO MAKE A REACTIVESYSTEM SCOPED TO A STORE INSTANCE
  */
 
-import { createReactiveSystem, ReactiveFlags, ReactiveNode } from "./alien";
+import type { ReactiveNode } from './alien';
+import { createReactiveSystem, ReactiveFlags } from './alien';
 
 interface EffectScopeNode extends ReactiveNode {}
 
@@ -76,19 +77,19 @@ export function createReactiveRuntime(): ReactiveRuntime {
   }
 
   function isSignal(fn: () => void): boolean {
-    return fn.name === "bound " + signalOper.name;
+    return fn.name === 'bound ' + signalOper.name;
   }
 
   function isComputed(fn: () => void): boolean {
-    return fn.name === "bound " + computedOper.name;
+    return fn.name === 'bound ' + computedOper.name;
   }
 
   function isEffect(fn: () => void): boolean {
-    return fn.name === "bound " + effectOper.name;
+    return fn.name === 'bound ' + effectOper.name;
   }
 
   function isEffectScope(fn: () => void): boolean {
-    return fn.name === "bound " + effectScopeOper.name;
+    return fn.name === 'bound ' + effectScopeOper.name;
   }
 
   function signal<T>(): {
@@ -205,7 +206,7 @@ export function createReactiveRuntime(): ReactiveRuntime {
       while (link !== undefined) {
         const prev = link.prevDep;
         const dep = link.dep;
-        if (!("getter" in dep) && !("currentValue" in dep)) {
+        if (!('getter' in dep) && !('currentValue' in dep)) {
           unlink(link, c);
         }
         link = prev;
@@ -241,7 +242,7 @@ export function createReactiveRuntime(): ReactiveRuntime {
         while (link !== undefined) {
           const prev = link.prevDep;
           const dep = link.dep;
-          if (!("getter" in dep) && !("currentValue" in dep)) {
+          if (!('getter' in dep) && !('currentValue' in dep)) {
             unlink(link, e);
           }
           link = prev;
@@ -396,10 +397,10 @@ export function createReactiveRuntime(): ReactiveRuntime {
   const { link, checkDirty, propagate, shallowPropagate, unlink } =
     createReactiveSystem({
       update(node: SignalNode | ComputedNode | EffectScopeNode): boolean {
-        if ("getter" in node) {
+        if ('getter' in node) {
           return updateComputed(node);
         }
-        if ("currentValue" in node) {
+        if ('currentValue' in node) {
           return updateSignal(node);
         }
         node.flags = ReactiveFlags.Mutable;
@@ -432,14 +433,14 @@ export function createReactiveRuntime(): ReactiveRuntime {
       unwatched(
         node: SignalNode | ComputedNode | EffectNode | EffectScopeNode,
       ) {
-        if ("getter" in node) {
+        if ('getter' in node) {
           if (node.depsTail !== undefined) {
             node.flags = ReactiveFlags.Mutable | ReactiveFlags.Dirty;
             disposeAllDepsInReverse(node);
           }
-        } else if ("currentValue" in node) {
+        } else if ('currentValue' in node) {
           // Nothing to do for signals, they are always mutable and never dirty until pendingValue changes
-        } else if ("fn" in node) {
+        } else if ('fn' in node) {
           effectOper.call(node);
         } else {
           effectScopeOper.call(node);

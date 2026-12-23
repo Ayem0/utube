@@ -57,6 +57,18 @@
         "@types/bun": "catalog:tooling",
       },
     },
+    "apps/video-player-benchmark": {
+      "name": "@repo/video-player-benchmark",
+      "version": "0.0.0",
+      "dependencies": {
+        "@repo/video-player": "workspace:*",
+      },
+      "devDependencies": {
+        "@repo/eslint-config": "workspace:*",
+        "@repo/typescript-config": "workspace:*",
+        "vite": "8.3.1",
+      },
+    },
     "apps/video-processing-container": {
       "name": "@repo/video-processing-container",
       "dependencies": {
@@ -348,6 +360,19 @@
       "dependencies": {
         "dashjs": "^5.1.1",
         "hls.js": "^1.6.15",
+      },
+      "devDependencies": {
+        "@repo/eslint-config": "workspace:*",
+        "@repo/typescript-config": "workspace:*",
+      },
+    },
+    "tools/video-benchmark": {
+      "name": "@repo/video-benchmark",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect/platform-bun": "catalog:effect",
+        "@repo/services": "workspace:*",
+        "effect": "catalog:effect",
       },
       "devDependencies": {
         "@repo/eslint-config": "workspace:*",
@@ -909,7 +934,11 @@
 
     "@repo/utils": ["@repo/utils@workspace:packages/utils"],
 
+    "@repo/video-benchmark": ["@repo/video-benchmark@workspace:tools/video-benchmark"],
+
     "@repo/video-player": ["@repo/video-player@workspace:packages/video-player"],
+
+    "@repo/video-player-benchmark": ["@repo/video-player-benchmark@workspace:apps/video-player-benchmark"],
 
     "@repo/video-processing-container": ["@repo/video-processing-container@workspace:apps/video-processing-container"],
 

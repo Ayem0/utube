@@ -1,12 +1,12 @@
-import { Engine, EngineEvents } from "../engine/engine";
-import type { DeepSignal, ReadOnlyDeepSignal } from "../store/store";
+import type { Engine, EngineEvents } from '../engine/engine';
+import type { DeepSignal, ReadOnlyDeepSignal } from '../store/store';
 
 export type AnyFeature = Feature<string, any, any, any, readonly AnyFeature[]>;
 
 export type FeatureDependencyContext<
   TDependencies extends readonly AnyFeature[],
 > = {
-  readonly [F in TDependencies[number] as F["name"]]: {
+  readonly [F in TDependencies[number] as F['name']]: {
     readonly state: ReadOnlyDeepSignal<FeatureState<F>>;
     readonly api: FeatureApi<F>;
   };
@@ -14,7 +14,7 @@ export type FeatureDependencyContext<
 export type WritableFeatureDependencyContext<
   TDependencies extends readonly AnyFeature[],
 > = {
-  [F in TDependencies[number] as F["name"]]: {
+  [F in TDependencies[number] as F['name']]: {
     readonly state: DeepSignal<FeatureState<F>>;
     readonly api: FeatureApi<F>;
   };
@@ -50,11 +50,11 @@ export type FeatureContext<
 
   engine: Pick<
     Engine,
-    | "setQuality"
-    | "getQualities"
-    | "getCurrentQuality"
-    | "getIsAuto"
-    | "setToken"
+    | 'setQuality'
+    | 'getQualities'
+    | 'getCurrentQuality'
+    | 'getIsAuto'
+    | 'setToken'
   >;
 
   state: DeepSignal<TState>;
@@ -91,7 +91,7 @@ export type Feature<
       TDependencies
     >,
   ) => TApi;
-  onSetup?: (
+  onCreate?: (
     ctx: FeatureContext<
       ReturnType<TGetState>,
       ReturnType<TGetInternalState>,
@@ -135,16 +135,16 @@ export type Feature<
   ) => void;
 };
 
-export type FeatureState<F extends AnyFeature> = ReturnType<F["getState"]>;
+export type FeatureState<F extends AnyFeature> = ReturnType<F['getState']>;
 
-export type FeatureStateArgs<F extends AnyFeature> = Parameters<F["getState"]>;
+export type FeatureStateArgs<F extends AnyFeature> = Parameters<F['getState']>;
 
 export type FeatureInternalStateArgs<F extends AnyFeature> = Parameters<
-  F["getInternalState"]
+  F['getInternalState']
 >;
-export type FeatureApi<F extends AnyFeature> = ReturnType<F["getApi"]>;
+export type FeatureApi<F extends AnyFeature> = ReturnType<F['getApi']>;
 export type FeatureInternalState<F extends AnyFeature> = ReturnType<
-  F["getInternalState"]
+  F['getInternalState']
 >;
 
 export type FeatureDependencies<F extends AnyFeature> =
@@ -154,13 +154,13 @@ export type Features = readonly AnyFeature[];
 
 export type FeatureRegistry<T extends Features> = {
   state: {
-    [F in T[number] as F["name"]]: FeatureState<F>;
+    [F in T[number] as F['name']]: FeatureState<F>;
   };
   api: {
-    [F in T[number] as F["name"]]: FeatureApi<F>;
+    [F in T[number] as F['name']]: FeatureApi<F>;
   };
   internalState: {
-    [F in T[number] as F["name"]]: FeatureInternalState<F>;
+    [F in T[number] as F['name']]: FeatureInternalState<F>;
   };
 };
 
@@ -170,7 +170,7 @@ export type FeatureInit<F extends AnyFeature> = {
 };
 
 export type PlayerFeatureOptions<T extends Features> = {
-  [F in T[number] as F["name"]]?: FeatureInit<F>;
+  [F in T[number] as F['name']]?: FeatureInit<F>;
 };
 
 export const createFeature = <
@@ -184,7 +184,7 @@ export const createFeature = <
 >(
   feature: Omit<
     Feature<TName, TGetState, TGetInternalState, TApi, TDependencies>,
-    "getInternalState"
+    'getInternalState'
   > & {
     getInternalState?: TGetInternalState;
   },

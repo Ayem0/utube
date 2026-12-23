@@ -24,7 +24,7 @@ function RouteComponent() {
     <VideoPlayer
       defaultTime={0}
       exp={100000000000000}
-      hlsMasterUrl="http://localhost:3000/out/dash/media_7-mehd.m3u8"
+      hlsMasterUrl="http://localhost:3000/out/dash/media_7.m3u8"
       storyboardUrl=""
       token=""
       videoId="fakeid"

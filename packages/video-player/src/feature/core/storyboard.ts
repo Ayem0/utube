@@ -1,5 +1,5 @@
-import { createFeature } from "../feature";
-import { authzFeature } from "./authz";
+import { createFeature } from '../feature';
+import { authzFeature } from './authz';
 
 export type Cue = {
   start: number;
@@ -21,7 +21,7 @@ type StoryboardVTT = {
 };
 
 export const storyboardFeature = createFeature({
-  name: "storyboard",
+  name: 'storyboard',
   dependencies: [authzFeature],
   getState: () => ({}),
   getInternalState: () => ({
@@ -38,21 +38,21 @@ export const storyboardFeature = createFeature({
       );
     };
     const attachTrack = (track: HTMLTrackElement, src: string) => {
-      track.track.mode = "hidden";
+      track.track.mode = 'hidden';
       ctx.internalState.track = track;
       track.src = ctx.dependencies.authz.api.authorizedUrl(src);
 
       if (track.readyState === track.LOADED && track.track.cues) {
-        console.log("already loaded");
+        console.log('already loaded');
         ctx.internalState.storyboardVTT = parseTextTrackCueList(
           track.track.cues,
           track.src,
         );
       }
-      track.addEventListener("load", onLoad);
+      track.addEventListener('load', onLoad);
     };
     const detachTrack = () => {
-      ctx.internalState.track?.removeEventListener("load", onLoad);
+      ctx.internalState.track?.removeEventListener('load', onLoad);
       ctx.internalState.track = null;
       ctx.internalState.storyboardVTT = null;
     };
@@ -82,16 +82,16 @@ function parseTextTrackCueList(
   list: TextTrackCueList,
   vttUrl: string,
 ): StoryboardVTT {
-  console.log("in parseTextTrackCueList");
+  console.log('in parseTextTrackCueList');
   const cues: Cue[] = [];
   for (let i = 0; i < list.length; i++) {
     const cue = list[i] as VTTCue;
-    const parts = cue.text.split("#");
+    const parts = cue.text.split('#');
     const [img, rect] = parts;
     if (!img || !rect) continue;
-    const rectParts = rect.split("=");
+    const rectParts = rect.split('=');
     if (rectParts.length < 2) continue;
-    const [x, y, w, h] = rectParts[1]!.split(",").map((v) => Number(v));
+    const [x, y, w, h] = rectParts[1]!.split(',').map((v) => Number(v));
     if (x == undefined || y == undefined || w == undefined || h == undefined)
       continue;
     if (isNaN(x) || isNaN(y) || isNaN(w) || isNaN(h)) continue;

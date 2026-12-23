@@ -42,7 +42,10 @@ export class Player<const T extends Features> {
   private containerEl: HTMLDivElement | null = null;
   private _apis: FeatureRegistry<T>['api'];
   private features: T;
-  private featureDisposers = new Map<string, Disposer[]>();
+  private featureDisposers = new Map<
+    string,
+    Map<'engine' | 'video' | 'container', Disposer[]>
+  >();
   private featureContexts = new Map<string, FeatureContext<any, any, any>>();
   private featureOptions: PlayerFeatureOptions<T>;
 
@@ -58,7 +61,7 @@ export class Player<const T extends Features> {
     this.featuresInternalState = this.createFeatureInternalState(features);
     this._apis = this.createFeatureApi(features);
     this.features.forEach((feature) => {
-      feature.onSetup?.(this.getFeatureContext(feature));
+      feature.onCreate?.(this.getFeatureContext(feature));
     });
   }
 
@@ -80,6 +83,12 @@ export class Player<const T extends Features> {
   public detach() {
     this.videoEl = null;
     this.engine.detachMedia();
+    this.featureDisposers.forEach((features) =>
+      features.get('video')?.forEach((disposer) => disposer()),
+    );
+    this.featureDisposers.forEach((features) =>
+      features.get('container')?.forEach((disposer) => disposer()),
+    );
     this.features.forEach((feature) =>
       feature.onMediaDetach?.(this.getFeatureContext(feature)),
     );
@@ -95,10 +104,6 @@ export class Player<const T extends Features> {
       feature.onSourceLoad?.(this.getFeatureContext(feature));
     });
   }
-
-  // public setStartPosition(time: number) {
-  //   this.engine.setStartPosition(time);
-  // }
 
   public getControllerContext = (): ControllerContext<T> => {
     return {
@@ -151,6 +156,7 @@ export class Player<const T extends Features> {
       container: (type, listener, options) => {
         this.addFeatureDisposer(
           featureName,
+          'container',
           this.addEventListener('container', type, listener, options),
         );
       },
@@ -158,6 +164,7 @@ export class Player<const T extends Features> {
       video: (type, listener, options) => {
         this.addFeatureDisposer(
           featureName,
+          'video',
           this.addEventListener('video', type, listener, options),
         );
       },
@@ -165,6 +172,7 @@ export class Player<const T extends Features> {
       engine: (type, listener) => {
         this.addFeatureDisposer(
           featureName,
+          'engine',
           this.addEventListener('engine', type, listener),
         );
       },
@@ -174,27 +182,30 @@ export class Player<const T extends Features> {
   private createFeatureDependencies<F extends T[number]>(
     feature: F,
   ): FeatureDependencyContext<FeatureDependencies<F>> {
-    const dependencies = {} as WritableFeatureDependencyContext<
-      FeatureDependencies<F>
-    >;
+    type Dependencies = FeatureDependencies<F>;
+    type Context = FeatureDependencyContext<Dependencies>;
 
-    const that = this;
-    const addDependency = <D extends FeatureDependencies<F>[number]>(
-      dependency: D,
-    ) => {
-      dependencies[dependency.name as D['name']] = {
-        state: this._store.select(
-          (s) => s[dependency.name as D['name']],
-        ) as DeepSignal<FeatureState<D>>,
+    const dependencies = {} as WritableFeatureDependencyContext<Dependencies>;
+
+    const addDependency = <D extends Dependencies[number]>(dependency: D) => {
+      const name = dependency.name as D['name'];
+      const getApi = () => this._apis[name] as FeatureApi<D>;
+
+      dependencies[name] = {
+        state: this._store.select((s) => s[name]) as DeepSignal<
+          FeatureState<D>
+        >,
+
         get api() {
-          return that._apis[dependency.name as D['name']] as FeatureApi<D>;
+          return getApi();
         },
-      } as FeatureDependencyContext<FeatureDependencies<F>>[D['name']];
+      } as Context[D['name']];
     };
 
     for (const dependency of feature.dependencies ?? []) {
       addDependency(dependency);
     }
+
     return dependencies;
   }
 
@@ -288,10 +299,18 @@ export class Player<const T extends Features> {
     return ctx;
   }
 
-  private addFeatureDisposer(featureName: string, disposer: Disposer) {
-    const disposers = this.featureDisposers.get(featureName) ?? [];
-    disposers.push(disposer);
-    this.featureDisposers.set(featureName, disposers);
+  private addFeatureDisposer(
+    featureName: string,
+    type: 'engine' | 'video' | 'container',
+    disposer: Disposer,
+  ) {
+    const featureMap =
+      this.featureDisposers.get(featureName) ??
+      new Map<'engine' | 'video' | 'container', Disposer[]>();
+
+    const subMap = featureMap.get(type) ?? [];
+    subMap.push(disposer);
+    featureMap.set(type, subMap);
   }
 
   private createFeatureApi(features: T) {

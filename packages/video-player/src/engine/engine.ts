@@ -1,5 +1,5 @@
-import { EventEmitter } from "../event-emitter";
-import { VideoQuality, VideoSource } from "../types";
+import { EventEmitter } from '../event-emitter';
+import type { VideoQuality, VideoSource } from '../types';
 
 export interface LoadSourceOptions {
   startPosition?: number;

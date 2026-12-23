@@ -2,11 +2,14 @@ import { createFeature } from '../feature';
 
 export const playbackFeature = createFeature({
   name: 'playback',
-  getState: (defaultPlaybackRate: number = 1) => ({
-    paused: true,
+  getState: (
+    defaultPlaybackRate: number = 1,
+    defaultLoop: boolean = false,
+  ) => ({
+    paused: false,
     waiting: false,
     ended: false,
-    loop: false,
+    loop: defaultLoop,
     playbackRate: defaultPlaybackRate,
   }),
   getApi: (ctx) => ({
@@ -14,16 +17,6 @@ export const playbackFeature = createFeature({
       const video = ctx.getVideo();
       if (!video) return;
       video.playbackRate = playbackRate;
-    },
-    play: () => {
-      const video = ctx.getVideo();
-      if (!video) return;
-      video.play();
-    },
-    pause: () => {
-      const video = ctx.getVideo();
-      if (!video) return;
-      video.pause();
     },
     seek: (time: number) => {
       const video = ctx.getVideo();
@@ -39,7 +32,12 @@ export const playbackFeature = createFeature({
       const video = ctx.getVideo();
       if (!video) return;
       if (ctx.state.ended() && isOverlay) return;
-      video.paused ? video.play() : video.pause();
+
+      if (video.paused) {
+        void video.play();
+      } else {
+        video.pause();
+      }
     },
     toggleLoop: () => {
       const video = ctx.getVideo();
@@ -52,6 +50,7 @@ export const playbackFeature = createFeature({
     const video = ctx.getVideo();
     if (!video) return;
     video.playbackRate = ctx.state.playbackRate();
+    video.loop = ctx.state.loop();
     ctx.batch(() => {
       ctx.state.paused(video.paused);
       ctx.state.ended(video.ended);

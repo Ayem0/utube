@@ -2,7 +2,7 @@
   "extends": "@repo/typescript-config/base.json",
   "include": ["src"],
   "compilerOptions": {
-    "lib": ["DOM", "DOM.Iterable"]
+    "lib": ["DOM", "DOM.Iterable", "es2022"]
   },
   "exclude": ["node_modules", "dist"]
 }

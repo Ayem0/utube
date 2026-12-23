@@ -1,4 +1,5 @@
-import { createReactiveRuntime, Signal, type ReadOnlySignal } from "./runtime";
+import type { Signal } from './runtime';
+import { createReactiveRuntime, type ReadOnlySignal } from './runtime';
 
 export class Store<T extends Record<PropertyKey, unknown>> {
   private runtime = createReactiveRuntime();
@@ -143,7 +144,7 @@ type ReadOnlyBranchSignal<T extends object> = ReadOnlySignal<T> & {
   [K in keyof T]: ReadOnlyDeepSignal<T[K]>;
 };
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (value === null || typeof value !== "object") return false;
+  if (value === null || typeof value !== 'object') return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 }

@@ -63,53 +63,6 @@ export class HlsEngine extends Engine {
     if (this.videoEl) this.detachMedia();
     this.videoEl = video;
     this.hls.attachMedia(this.videoEl);
-
-    let waitingSince: number | undefined;
-
-    video.addEventListener('waiting', () => {
-      waitingSince ??= performance.now();
-
-      const { currentTime, buffered } = video;
-      const quality = video.getVideoPlaybackQuality();
-
-      let bufferAhead = 0;
-
-      for (let i = 0; i < buffered.length; i++) {
-        if (buffered.start(i) <= currentTime && buffered.end(i) > currentTime) {
-          bufferAhead = buffered.end(i) - currentTime;
-          break;
-        }
-      }
-
-      console.table({
-        currentTime,
-        bufferAhead,
-        seeking: video.seeking,
-        readyState: video.readyState,
-        droppedFrames: quality.droppedVideoFrames,
-        totalFrames: quality.totalVideoFrames,
-        dropRate: quality.totalVideoFrames
-          ? (
-              (quality.droppedVideoFrames / quality.totalVideoFrames) *
-              100
-            ).toFixed(2) + '%'
-          : '0%',
-      });
-    });
-
-    video.addEventListener('playing', () => {
-      if (waitingSince === undefined) return;
-
-      console.log(
-        `Waiting duration: ${(performance.now() - waitingSince).toFixed(2)} ms`,
-      );
-
-      waitingSince = undefined;
-    });
-
-    video.addEventListener('pause', () => {
-      waitingSince = undefined;
-    });
   };
 
   public detachMedia = () => {

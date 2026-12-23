@@ -90,8 +90,8 @@ export class TimelineController {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    if (this.vfrcId) {
-      cancelAnimationFrame(this.vfrcId);
+    if (this.vfrcId && this.video) {
+      this.video.cancelVideoFrameCallback(this.vfrcId);
       this.vfrcId = null;
     }
     this.removeContainerListener();
